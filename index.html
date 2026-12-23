@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>背单词</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --bg: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 顶部：标题 + 主导航 */
+  header {
+    padding: 14px 20px 10px;
+    max-width: 720px;
+    width: 100%;
+    margin: 0 auto;
+    flex-shrink: 0;
+  }
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .title {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .mini-stats {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .mini-stats b { color: var(--primary); font-size: 15px; }
+  nav.top-tabs {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  nav.top-tabs button {
+    flex: 1;
+    padding: 10px;
+    font-size: 16px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 10px;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  nav.top-tabs button.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+    font-weight: 600;
+  }
+
+  /* 底部 tab */
+  nav.tabs {
+    flex-shrink: 0;
+    display: flex;
+    border-top: 1px solid var(--border);
+    background: #fff;
+  }
+  nav.tabs button {
+    flex: 1;
+    padding: 14px 0;
+    font-size: 16px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+  }
+  nav.tabs button.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+    font-weight: 600;
+  }
+
+  /* 内容区 */
+  main.view {
+    display: none;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 12px 20px 20px;
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  main.view.active { display: block; }
+  /* 学习/复习页：填满视口，卡片自适应，按钮始终可见 */
+  #view-study.active, #view-review.active {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .study-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .study-body .card { flex: 1; min-height: 140px; }
+  .study-body .card-inner { height: 100%; }
+
+  /* 学习统计折线图 */
+  .stat-chart { margin-bottom: 10px; }
+  .stat-chart svg { display: block; width: 100%; height: 52px; }
+
+  /* 词书筛选按钮 */
+  .book-filter {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .filter-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .filter-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  /* 词书标签 */
+  .book-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+  }
+  .book-tag {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--primary);
+    background: rgba(37, 99, 235, 0.08);
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    border-radius: 6px;
+    padding: 1px 7px;
+    line-height: 1.5;
+  }
+
+  /* 设置行（每日新词数量） */
+  .setting-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .setting-row input {
+    width: 72px;
+    padding: 8px;
+    font-size: 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    text-align: center;
+  }
+  .setting-row input:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+
+  /* 进度 + 喇叭 行 */
+  .study-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .progress {
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .speak-btn {
+    font-size: 26px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 4px 8px;
+    line-height: 1;
+  }
+
+  /* 卡片 */
+  .card { perspective: 1200px; }
+  .card-inner {
+    position: relative;
+    width: 100%;
+    height: 280px;
+    transition: transform 0.4s;
+    transform-style: preserve-3d;
+    cursor: pointer;
+    will-change: transform;
+  }
+  .card-inner.flipped { transform: rotateY(180deg); }
+  .card-face {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+    padding: 24px;
+  }
+  .card-back { transform: rotateY(180deg); }
+  .card-word {
+    font-size: 44px;
+    font-weight: 700;
+    word-break: break-word;
+    text-align: center;
+  }
+  .card-phonetic {
+    font-size: 18px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .card-meaning {
+    font-size: 26px;
+    color: var(--muted);
+    word-break: break-word;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .card-tip {
+    position: absolute;
+    bottom: 18px;
+    font-size: 13px;
+    color: #c4c8d0;
+  }
+
+  .actions {
+    margin-top: 24px;
+    display: none;
+    gap: 16px;
+  }
+  .actions.show { display: flex; }
+  .act {
+    flex: 1;
+    padding: 16px;
+    font-size: 18px;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .act.know { background: var(--primary); color: #fff; }
+  .act.know:active { background: var(--primary-dark); }
+  .act.dont { background: #f3f4f6; color: var(--text); }
+  .act.dont:active { background: #e5e7eb; }
+
+  .study-empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 80px 0;
+    font-size: 18px;
+    line-height: 1.8;
+  }
+  .study-empty .sub { font-size: 14px; }
+
+  /* 词库列表 */
+  .word-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .word-item-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .word-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .word-item-word { font-size: 20px; font-weight: 600; }
+  .word-item-meaning { font-size: 15px; color: var(--muted); }
+  .word-item-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .word-item-del {
+    flex-shrink: 0;
+    border: 1px solid #fca5a5;
+    background: #fff;
+    color: #dc2626;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .word-item-del:active { background: #fef2f2; }
+
+  /* 词书统计 */
+  .book-stats {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .book-stats-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+  .book-stat-row { margin-bottom: 10px; }
+  .book-stat-row:last-child { margin-bottom: 0; }
+  .book-stat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+  }
+  .book-stat-name { font-size: 14px; font-weight: 600; }
+  .book-stat-nums { font-size: 12px; color: var(--muted); }
+  .book-stat-bar {
+    height: 8px;
+    background: #f3f4f6;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .book-stat-fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 4px;
+    transition: width 0.3s;
+  }
+
+  #word-list-empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 60px 0;
+    font-size: 16px;
+  }
+
+  /* 导入 */
+  .import-hint {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+  }
+  .import-book-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .import-book-row select {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+  }
+  #import-text {
+    width: 100%;
+    min-height: 180px;
+    padding: 12px;
+    font-size: 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    resize: vertical;
+    font-family: inherit;
+    line-height: 1.6;
+  }
+  #import-text:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+  .btn {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    padding: 14px;
+    font-size: 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    cursor: pointer;
+  }
+  .btn:active { background: var(--primary-dark); }
+  #import-result { margin-top: 12px; font-size: 15px; min-height: 22px; }
+  #import-result.ok { color: #16a34a; }
+  #import-result.err { color: #dc2626; }
+
+  /* 移动端适配 */
+  @media (max-width: 480px) {
+    .title { font-size: 24px; }
+    .card-word { font-size: 34px; }
+    .card-meaning { font-size: 22px; }
+    .act { font-size: 16px; padding: 14px; }
+    .speak-btn { font-size: 24px; }
+  }
+
+  /* 矮屏：隐藏折线图，把空间留给卡片和按钮 */
+  @media (max-height: 640px) {
+    .stat-chart { display: none; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="title-row">
+      <div class="title">背单词</div>
+      <div class="mini-stats" id="mini-stats">累计 <b>0</b> · 连续 <b>0</b> 天</div>
+    </div>
+    <nav class="top-tabs">
+      <button data-view="study" class="active">学习</button>
+      <button data-view="review">复习</button>
+    </nav>
+  </header>
+
+  <!-- 学习页：只出新词 -->
+  <main id="view-study" class="view active">
+    <div class="book-filter" id="learn-filter"></div>
+    <div class="setting-row">
+      <label for="daily-goal-input">每日新词数量</label>
+      <input type="number" id="daily-goal-input" min="1" max="500" value="20">
+      <span>个</span>
+    </div>
+    <div class="stat-chart" id="stat-chart"></div>
+    <div id="learn-main" class="study-body">
+      <div class="study-top">
+        <span class="progress" id="learn-progress">—</span>
+        <button class="speak-btn" id="learn-speak" title="朗读">🔊</button>
+      </div>
+      <div class="card" id="learn-card">
+        <div class="card-inner" id="learn-card-inner">
+          <div class="card-face card-front">
+            <div class="book-tags" id="learn-book-tags"></div>
+            <div class="card-word" id="learn-card-word">—</div>
+            <div class="card-phonetic" id="learn-card-phonetic"></div>
+            <div class="card-tip">点击卡片看释义</div>
+          </div>
+          <div class="card-face card-back">
+            <div class="card-meaning" id="learn-card-meaning">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="actions" id="learn-actions">
+        <button class="act know" id="learn-know">认识</button>
+        <button class="act dont" id="learn-dont">不认识</button>
+      </div>
+    </div>
+    <div id="learn-empty" class="study-empty" style="display:none;"></div>
+  </main>
+
+  <!-- 复习页：只出到期词 -->
+  <main id="view-review" class="view">
+    <div class="book-filter" id="review-filter"></div>
+    <div id="review-main" class="study-body">
+      <div class="study-top">
+        <span class="progress" id="review-progress">—</span>
+        <button class="speak-btn" id="review-speak" title="朗读">🔊</button>
+      </div>
+      <div class="card" id="review-card">
+        <div class="card-inner" id="review-card-inner">
+          <div class="card-face card-front">
+            <div class="book-tags" id="review-book-tags"></div>
+            <div class="card-word" id="review-card-word">—</div>
+            <div class="card-phonetic" id="review-card-phonetic"></div>
+            <div class="card-tip">点击卡片看释义</div>
+          </div>
+          <div class="card-face card-back">
+            <div class="card-meaning" id="review-card-meaning">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="actions" id="review-actions">
+        <button class="act know" id="review-know">认识</button>
+        <button class="act dont" id="review-dont">不认识</button>
+      </div>
+    </div>
+    <div id="review-empty" class="study-empty" style="display:none;">今天没有要复习的词 🎉</div>
+  </main>
+
+  <!-- 词库 -->
+  <main id="view-words" class="view">
+    <div class="book-filter" id="word-filter"></div>
+    <div class="book-stats" id="book-stats"></div>
+    <div id="word-list"></div>
+    <div id="word-list-empty" style="display:none;">词库为空，去「导入」添加单词</div>
+  </main>
+
+  <!-- 已学单词 -->
+  <main id="view-learned" class="view">
+    <div id="learned-list"></div>
+    <div id="learned-empty" style="display:none;">还没有学过的单词，去「学习」页开始吧</div>
+  </main>
+
+  <!-- 导入 -->
+  <main id="view-import" class="view">
+    <p class="import-hint">
+      第一行可写词书名（四级 / 六级 / 雅思 / 汽车出口商务），后面每行「单词,释义」。<br>
+      不写第一行则导入到下方选中的词书。例如：<br>
+      六级<br>
+      abandon,放弃<br>
+      abrupt,突然的
+    </p>
+    <div class="import-book-row">
+      <label for="import-book">导入到词书：</label>
+      <select id="import-book">
+        <option value="cet4">四级</option>
+        <option value="cet6">六级</option>
+        <option value="ielts">雅思</option>
+        <option value="business">汽车出口商务</option>
+      </select>
+    </div>
+    <textarea id="import-text" placeholder="在这里粘贴单词列表…"></textarea>
+    <button id="import-btn" class="btn">导入</button>
+    <div id="import-result"></div>
+  </main>
+
+  <nav class="tabs">
+    <button data-view="words" class="active">词库</button>
+    <button data-view="learned">已学</button>
+    <button data-view="import">导入</button>
+  </nav>
+
+<script src="wordlist.js"></script>
+<script>
+  // ============ 数据层 ============
+  var STORAGE_KEY = 'wordbook_v4';
+  var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
+
+  // ============ 词书定义 ============
+  // 每本词书：key + 名称 + 初始词（词对象统一字段 word/meaning/phonetic）
+  var BOOK_DEFS = [
+    { key: 'cet4', name: '四级', words: [] },
+    { key: 'cet6', name: '六级', words: [] },
+    { key: 'ielts', name: '雅思', words: [] },
+    { key: 'business', name: '汽车出口商务', words: [] }
+  ];
+
+  function findBook(key) {
+    for (var i = 0; i < BOOK_DEFS.length; i++) if (BOOK_DEFS[i].key === key) return BOOK_DEFS[i];
+    return null;
+  }
+  function bookName(key) { var b = findBook(key); return b ? b.name : key; }
+
+  // 初始化词书词源：四级词来自 wordlist.js，缺失则用内置兜底词
+  function initBookDefs() {
+    if (typeof window.WORDLIST !== 'undefined' && window.WORDLIST.length) {
+      BOOK_DEFS[0].words = window.WORDLIST.map(function (e) {
+        return { word: e.w, meaning: e.m, phonetic: e.p || '' };
+      });
+    } else {
+      BOOK_DEFS[0].words = FALLBACK_WORDS.map(function (s) {
+        return { word: s[0], meaning: s[1], phonetic: '' };
+      });
+    }
+  }
+
+  // 内置四级兜底词（wordlist.js 缺失时使用）
+  var FALLBACK_WORDS = [
+      ['ability', '能力'],
+      ['absent', '缺席的'],
+      ['absorb', '吸收'],
+      ['academic', '学术的'],
+      ['accept', '接受'],
+      ['access', '进入；通道'],
+      ['accident', '事故'],
+      ['account', '账户；说明'],
+      ['achieve', '实现；达到'],
+      ['acquire', '获得'],
+      ['adapt', '适应'],
+      ['adjust', '调整'],
+      ['admire', '钦佩'],
+      ['adopt', '采用；收养'],
+      ['advance', '前进；进步'],
+      ['advantage', '优势'],
+      ['adventure', '冒险'],
+      ['advertise', '做广告'],
+      ['affect', '影响'],
+      ['afford', '负担得起'],
+      ['agriculture', '农业'],
+      ['aim', '目标；瞄准'],
+      ['alter', '改变'],
+      ['amount', '数量'],
+      ['analyze', '分析'],
+      ['announce', '宣布'],
+      ['anxious', '焦虑的'],
+      ['apologize', '道歉'],
+      ['appeal', '呼吁；吸引'],
+      ['apply', '申请；应用'],
+      ['appreciate', '感激；欣赏'],
+      ['approach', '接近；方法'],
+      ['appropriate', '适当的'],
+      ['approve', '批准'],
+      ['argue', '争论'],
+      ['arrange', '安排'],
+      ['article', '文章；物品'],
+      ['assist', '帮助'],
+      ['assume', '假定'],
+      ['atmosphere', '大气；气氛'],
+      ['attach', '附上'],
+      ['attack', '攻击'],
+      ['attempt', '尝试'],
+      ['attitude', '态度'],
+      ['attract', '吸引'],
+      ['audience', '观众'],
+      ['authority', '权威；当局'],
+      ['available', '可获得的'],
+      ['average', '平均的'],
+      ['avoid', '避免'],
+      ['award', '奖品；授予'],
+      ['background', '背景'],
+      ['balance', '平衡'],
+      ['barrier', '障碍'],
+      ['basic', '基本的'],
+      ['bear', '忍受；熊'],
+      ['behave', '表现'],
+      ['belief', '信念'],
+      ['benefit', '利益；受益'],
+      ['blame', '责备'],
+      ['border', '边界'],
+      ['borrow', '借'],
+      ['bother', '打扰'],
+      ['branch', '分支'],
+      ['brand', '品牌'],
+      ['brief', '简短的'],
+      ['budget', '预算'],
+      ['burden', '负担'],
+      ['burst', '爆发'],
+      ['calculate', '计算'],
+      ['campaign', '运动；活动'],
+      ['cancel', '取消'],
+      ['capable', '有能力的'],
+      ['capacity', '容量；能力'],
+      ['career', '职业'],
+      ['cautious', '谨慎的'],
+      ['celebrate', '庆祝'],
+      ['challenge', '挑战'],
+      ['character', '性格；角色'],
+      ['charge', '收费；控告'],
+      ['chemical', '化学的'],
+      ['circumstance', '情况'],
+      ['citizen', '公民'],
+      ['claim', '声称'],
+      ['climate', '气候'],
+      ['collapse', '倒塌'],
+      ['combine', '结合'],
+      ['comment', '评论'],
+      ['commercial', '商业的'],
+      ['commit', '犯；承诺'],
+      ['committee', '委员会'],
+      ['community', '社区'],
+      ['company', '公司；陪伴'],
+      ['compare', '比较'],
+      ['compete', '竞争'],
+      ['complain', '抱怨'],
+      ['complex', '复杂的'],
+      ['concentrate', '集中'],
+      ['concept', '概念'],
+      ['concern', '关心；担忧'],
+      ['conclude', '得出结论'],
+      ['condition', '条件；状况'],
+      ['conduct', '进行；行为'],
+      ['confident', '自信的'],
+      ['confirm', '确认'],
+      ['conflict', '冲突'],
+      ['confuse', '使困惑'],
+      ['connect', '连接'],
+      ['conscious', '有意识的'],
+      ['consequence', '后果'],
+      ['consider', '考虑'],
+      ['consist', '组成'],
+      ['constant', '持续的'],
+      ['construct', '建造'],
+      ['consume', '消耗'],
+      ['contain', '包含'],
+      ['content', '内容'],
+      ['contest', '竞赛'],
+      ['continue', '继续'],
+      ['contract', '合同'],
+      ['contribute', '贡献'],
+      ['convenient', '方便的'],
+      ['convince', '说服'],
+      ['cooperate', '合作'],
+      ['courage', '勇气'],
+      ['create', '创造'],
+      ['crime', '犯罪'],
+      ['crisis', '危机'],
+      ['critical', '关键的；批评的'],
+      ['criticize', '批评'],
+      ['crowd', '人群'],
+      ['crucial', '关键的'],
+      ['culture', '文化'],
+      ['curious', '好奇的'],
+      ['current', '当前的'],
+      ['custom', '习俗'],
+      ['damage', '损害'],
+      ['debate', '辩论'],
+      ['decade', '十年'],
+      ['decline', '下降；拒绝'],
+      ['decorate', '装饰'],
+      ['decrease', '减少'],
+      ['defend', '保卫'],
+      ['define', '定义'],
+      ['degree', '程度；学位'],
+      ['delay', '推迟'],
+      ['delicate', '精致的'],
+      ['deliver', '递送；发表'],
+      ['demand', '要求'],
+      ['deny', '否认'],
+      ['depend', '依靠'],
+      ['describe', '描述'],
+      ['deserve', '应得'],
+      ['design', '设计'],
+      ['desire', '渴望'],
+      ['destroy', '破坏'],
+      ['detail', '细节'],
+      ['determine', '决定'],
+      ['develop', '发展'],
+      ['devote', '奉献'],
+      ['differ', '不同'],
+      ['difficulty', '困难'],
+      ['digital', '数字的'],
+      ['disadvantage', '缺点'],
+      ['disappear', '消失'],
+      ['disappoint', '使失望'],
+      ['disaster', '灾难'],
+      ['discover', '发现'],
+      ['discuss', '讨论'],
+      ['disease', '疾病'],
+      ['dismiss', '解雇；驳回'],
+      ['display', '展示'],
+      ['distance', '距离'],
+      ['distinguish', '区分'],
+      ['distribute', '分配'],
+      ['district', '地区'],
+      ['disturb', '打扰'],
+      ['divide', '划分'],
+      ['document', '文件'],
+      ['domestic', '国内的；家庭的'],
+      ['doubt', '怀疑'],
+      ['dozen', '一打'],
+      ['draft', '草稿'],
+      ['dramatic', '戏剧性的'],
+      ['due', '到期的；应有的'],
+      ['eager', '渴望的'],
+      ['earn', '赚'],
+      ['economy', '经济'],
+      ['educate', '教育'],
+      ['effective', '有效的'],
+      ['efficient', '高效的'],
+      ['effort', '努力'],
+      ['elect', '选举'],
+      ['electronic', '电子的'],
+      ['element', '元素'],
+      ['embarrass', '使尴尬'],
+      ['emerge', '出现'],
+      ['emergency', '紧急情况'],
+      ['emotion', '情感'],
+      ['emphasize', '强调'],
+      ['employ', '雇用'],
+      ['encourage', '鼓励'],
+      ['energy', '能量'],
+      ['engage', '从事；订婚'],
+      ['enormous', '巨大的'],
+      ['ensure', '确保'],
+      ['entertain', '娱乐'],
+      ['entire', '全部的'],
+      ['environment', '环境'],
+      ['equal', '平等的'],
+      ['equip', '装备'],
+      ['escape', '逃脱'],
+      ['essential', '必要的'],
+      ['establish', '建立'],
+      ['estimate', '估计'],
+      ['evaluate', '评价'],
+      ['event', '事件'],
+      ['evidence', '证据'],
+      ['examine', '检查'],
+      ['exchange', '交换'],
+      ['exist', '存在'],
+      ['expand', '扩大'],
+      ['expect', '期待'],
+      ['expense', '花费'],
+      ['experiment', '实验'],
+      ['expert', '专家'],
+      ['explain', '解释'],
+      ['explode', '爆炸'],
+      ['explore', '探索'],
+      ['export', '出口'],
+      ['expose', '暴露'],
+      ['express', '表达'],
+      ['extend', '延伸'],
+      ['extra', '额外的'],
+      ['extreme', '极端的'],
+      ['facility', '设施'],
+      ['factor', '因素'],
+      ['fail', '失败'],
+      ['familiar', '熟悉的'],
+      ['fancy', '想象；喜爱'],
+      ['fashion', '时尚'],
+      ['feature', '特征'],
+      ['federal', '联邦的'],
+      ['figure', '数字；身材'],
+      ['finance', '金融'],
+      ['firm', '坚定的；公司'],
+      ['flexible', '灵活的'],
+      ['focus', '集中'],
+      ['forbid', '禁止'],
+      ['force', '力量；强迫'],
+      ['forecast', '预测'],
+      ['foreign', '外国的'],
+      ['formal', '正式的'],
+      ['former', '以前的'],
+      ['fortunate', '幸运的'],
+      ['found', '建立'],
+      ['freedom', '自由'],
+      ['frequent', '频繁的'],
+      ['function', '功能'],
+      ['fund', '资金'],
+      ['fundamental', '基本的'],
+      ['further', '进一步'],
+      ['gain', '获得'],
+      ['gap', '差距'],
+      ['gather', '聚集'],
+      ['general', '一般的'],
+      ['generate', '产生'],
+      ['generous', '慷慨的'],
+      ['genuine', '真正的'],
+      ['gesture', '手势'],
+      ['govern', '统治'],
+      ['gradual', '逐渐的'],
+      ['graduate', '毕业'],
+      ['grant', '授予；拨款'],
+      ['guarantee', '保证'],
+      ['guide', '引导'],
+      ['handle', '处理；把手'],
+      ['harm', '伤害'],
+      ['hesitate', '犹豫'],
+      ['hire', '雇用'],
+      ['honor', '荣誉'],
+      ['host', '主人；主持'],
+      ['household', '家庭'],
+      ['huge', '巨大的'],
+      ['humble', '谦逊的'],
+      ['identify', '识别'],
+      ['ignore', '忽视'],
+      ['illegal', '非法的'],
+      ['imagine', '想象'],
+      ['immediate', '立即的'],
+      ['import', '进口'],
+      ['imply', '暗示'],
+      ['impress', '使印象深刻'],
+      ['improve', '改进'],
+      ['incident', '事件'],
+      ['include', '包括'],
+      ['income', '收入'],
+      ['increase', '增加'],
+      ['independent', '独立的'],
+      ['indicate', '表明'],
+      ['individual', '个人的'],
+      ['industry', '工业'],
+      ['influence', '影响'],
+      ['inform', '通知'],
+      ['initial', '最初的'],
+      ['innocent', '无辜的'],
+      ['insist', '坚持'],
+      ['inspire', '鼓舞'],
+      ['install', '安装'],
+      ['instant', '立即的；瞬间'],
+      ['institute', '机构'],
+      ['instruct', '指导'],
+      ['insure', '保险'],
+      ['intend', '打算'],
+      ['interest', '兴趣；利益'],
+      ['interfere', '干涉'],
+      ['interpret', '解释'],
+      ['interview', '面试'],
+      ['introduce', '介绍'],
+      ['invent', '发明'],
+      ['invest', '投资'],
+      ['investigate', '调查'],
+      ['involve', '涉及'],
+      ['issue', '问题；发行'],
+      ['item', '项目'],
+      ['journal', '期刊；日志'],
+      ['journey', '旅行'],
+      ['judge', '判断；法官'],
+      ['justice', '正义'],
+      ['keen', '敏锐的'],
+      ['knowledge', '知识'],
+      ['lack', '缺乏'],
+      ['launch', '发射；发起'],
+      ['lead', '领导'],
+      ['legal', '合法的'],
+      ['leisure', '闲暇'],
+      ['length', '长度'],
+      ['level', '水平'],
+      ['likely', '可能的'],
+      ['limit', '限制'],
+      ['link', '联系'],
+      ['load', '装载；负荷'],
+      ['local', '当地的'],
+      ['locate', '位于'],
+      ['logic', '逻辑'],
+      ['loose', '松的'],
+      ['loss', '损失'],
+      ['loyal', '忠诚的'],
+      ['luxury', '奢侈'],
+      ['maintain', '维持'],
+      ['major', '主要的；专业'],
+      ['manage', '管理'],
+      ['manufacture', '制造'],
+      ['mark', '标记；分数'],
+      ['market', '市场'],
+      ['marry', '结婚'],
+      ['master', '掌握；主人'],
+      ['matter', '事情；要紧'],
+      ['mature', '成熟的'],
+      ['measure', '测量；措施'],
+      ['media', '媒体'],
+      ['medical', '医疗的'],
+      ['mental', '心理的'],
+      ['mention', '提到'],
+      ['mercy', '仁慈'],
+      ['mere', '仅仅的'],
+      ['method', '方法'],
+      ['mild', '温和的'],
+      ['minor', '较小的'],
+      ['miracle', '奇迹'],
+      ['mission', '任务'],
+      ['mistake', '错误'],
+      ['modest', '谦虚的'],
+      ['modify', '修改'],
+      ['monitor', '监控'],
+      ['moral', '道德的'],
+      ['motivate', '激励'],
+      ['motive', '动机'],
+      ['multiple', '多重的'],
+      ['multiply', '乘；增加'],
+      ['narrow', '狭窄的'],
+      ['native', '本地的；母语的'],
+      ['natural', '自然的'],
+      ['necessary', '必要的'],
+      ['negative', '消极的；否定的'],
+      ['neglect', '忽视'],
+      ['negotiate', '谈判'],
+      ['nervous', '紧张的'],
+      ['normal', '正常的'],
+      ['notice', '注意；通知'],
+      ['nuclear', '核的'],
+      ['numerous', '众多的'],
+      ['nutrition', '营养'],
+      ['obey', '服从'],
+      ['object', '物体；反对'],
+      ['observe', '观察；遵守'],
+      ['obtain', '获得'],
+      ['obvious', '明显的'],
+      ['occasion', '场合'],
+      ['occupy', '占据'],
+      ['occur', '发生'],
+      ['offer', '提供'],
+      ['official', '官方的'],
+      ['operate', '操作；手术'],
+      ['opinion', '意见'],
+      ['opportunity', '机会'],
+      ['oppose', '反对'],
+      ['option', '选择'],
+      ['ordinary', '普通的'],
+      ['organize', '组织'],
+      ['origin', '起源'],
+      ['original', '最初的；原创的'],
+      ['overcome', '克服'],
+      ['owe', '欠'],
+      ['pace', '步伐'],
+      ['participate', '参与'],
+      ['particular', '特别的'],
+      ['passion', '激情'],
+      ['patient', '耐心的；病人'],
+      ['pattern', '模式'],
+      ['pause', '暂停'],
+      ['perform', '表演；执行'],
+      ['permanent', '永久的'],
+      ['permit', '允许'],
+      ['persuade', '说服'],
+      ['phenomenon', '现象'],
+      ['physical', '身体的；物理的'],
+      ['plain', '朴素的；平原'],
+      ['pleasant', '愉快的'],
+      ['policy', '政策'],
+      ['popular', '流行的'],
+      ['positive', '积极的；肯定的'],
+      ['possess', '拥有'],
+      ['postpone', '推迟'],
+      ['potential', '潜在的'],
+      ['practical', '实际的'],
+      ['praise', '赞扬'],
+      ['predict', '预测'],
+      ['prefer', '更喜欢'],
+      ['prepare', '准备'],
+      ['present', '现在的；呈现；礼物'],
+      ['preserve', '保存'],
+      ['pressure', '压力'],
+      ['pretend', '假装'],
+      ['prevent', '阻止'],
+      ['previous', '先前的'],
+      ['primary', '主要的；初级的'],
+      ['principle', '原则'],
+      ['private', '私人的'],
+      ['process', '过程'],
+      ['produce', '生产'],
+      ['profession', '职业'],
+      ['profit', '利润'],
+      ['progress', '进步'],
+      ['project', '项目'],
+      ['promise', '承诺'],
+      ['promote', '促进；晋升'],
+      ['protect', '保护'],
+      ['prove', '证明'],
+      ['provide', '提供'],
+      ['publish', '出版'],
+      ['purchase', '购买'],
+      ['purpose', '目的'],
+      ['pursue', '追求'],
+      ['qualify', '使合格'],
+      ['quality', '质量'],
+      ['quantity', '数量'],
+      ['quit', '放弃；退出'],
+      ['quote', '引用'],
+      ['range', '范围'],
+      ['rapid', '快速的'],
+      ['rare', '稀有的'],
+      ['rate', '比率；速度'],
+      ['reach', '到达'],
+      ['react', '反应'],
+      ['realize', '意识到；实现'],
+      ['reasonable', '合理的'],
+      ['recall', '回忆'],
+      ['receive', '收到'],
+      ['recent', '最近的'],
+      ['recognize', '认出；承认'],
+      ['recommend', '推荐'],
+      ['recover', '恢复'],
+      ['reduce', '减少'],
+      ['refer', '参考；提及'],
+      ['reflect', '反映；反射'],
+      ['refuse', '拒绝'],
+      ['regard', '认为；关于'],
+      ['region', '地区'],
+      ['register', '登记'],
+      ['regret', '后悔'],
+      ['regular', '规律的'],
+      ['reject', '拒绝'],
+      ['relate', '相关'],
+      ['release', '释放；发布'],
+      ['relief', '缓解'],
+      ['religious', '宗教的'],
+      ['rely', '依赖'],
+      ['remain', '保持；剩余'],
+      ['remark', '评论'],
+      ['remind', '提醒'],
+      ['remove', '移除'],
+      ['replace', '取代'],
+      ['represent', '代表'],
+      ['require', '要求'],
+      ['rescue', '营救'],
+      ['research', '研究'],
+      ['resemble', '相似'],
+      ['reserve', '预订；储备'],
+      ['resist', '抵抗'],
+      ['resource', '资源'],
+      ['respect', '尊重'],
+      ['respond', '回应'],
+      ['responsible', '负责的'],
+      ['restore', '恢复'],
+      ['restrict', '限制'],
+      ['result', '结果'],
+      ['retain', '保留'],
+      ['retire', '退休'],
+      ['reveal', '揭示'],
+      ['review', '复习；评论'],
+      ['reward', '奖励'],
+      ['risk', '风险'],
+      ['role', '角色；作用'],
+      ['rough', '粗糙的'],
+      ['routine', '常规'],
+      ['ruin', '毁灭'],
+      ['sacrifice', '牺牲'],
+      ['safety', '安全'],
+      ['salary', '薪水'],
+      ['satisfy', '满足'],
+      ['scale', '规模；刻度'],
+      ['scarce', '稀缺的'],
+      ['scene', '场景；景色'],
+      ['schedule', '日程'],
+      ['scheme', '计划；阴谋'],
+      ['science', '科学'],
+      ['score', '得分'],
+      ['secure', '安全的；获得'],
+      ['seek', '寻求'],
+      ['select', '选择'],
+      ['senior', '年长的；高级的'],
+      ['sense', '感觉；意义'],
+      ['sensitive', '敏感的'],
+      ['separate', '分开'],
+      ['series', '系列'],
+      ['serious', '严肃的；严重的'],
+      ['serve', '服务'],
+      ['settle', '解决；定居'],
+      ['severe', '严重的'],
+      ['share', '分享；份额'],
+      ['shelter', '庇护所'],
+      ['shift', '转移；轮班'],
+      ['shrink', '收缩'],
+      ['signal', '信号'],
+      ['significant', '重要的'],
+      ['similar', '相似的'],
+      ['sincere', '真诚的'],
+      ['situation', '情况'],
+      ['skill', '技能'],
+      ['slightly', '轻微地'],
+      ['smart', '聪明的'],
+      ['society', '社会'],
+      ['solution', '解决方案'],
+      ['solve', '解决'],
+      ['source', '来源'],
+      ['spare', '多余的；抽出'],
+      ['specific', '具体的'],
+      ['spend', '花费'],
+      ['spirit', '精神'],
+      ['spread', '传播；展开'],
+      ['stable', '稳定的'],
+      ['standard', '标准'],
+      ['stare', '盯着看'],
+      ['statement', '陈述'],
+      ['status', '地位；状态'],
+      ['steady', '稳定的'],
+      ['strategy', '策略'],
+      ['stress', '压力'],
+      ['strike', '打击；罢工'],
+      ['structure', '结构'],
+      ['struggle', '挣扎；奋斗'],
+      ['subject', '科目；主题'],
+      ['submit', '提交'],
+      ['succeed', '成功'],
+      ['sufficient', '充足的'],
+      ['suggest', '建议'],
+      ['suitable', '合适的'],
+      ['supply', '供应'],
+      ['support', '支持'],
+      ['suppose', '假设'],
+      ['surface', '表面'],
+      ['survey', '调查'],
+      ['survive', '幸存'],
+      ['suspect', '怀疑'],
+      ['sustain', '维持'],
+      ['symbol', '象征'],
+      ['system', '系统'],
+      ['talent', '天赋'],
+      ['target', '目标'],
+      ['task', '任务'],
+      ['technique', '技术'],
+      ['temporary', '临时的'],
+      ['tend', '倾向'],
+      ['term', '学期；术语'],
+      ['theory', '理论'],
+      ['therefore', '因此'],
+      ['thorough', '彻底的'],
+      ['threat', '威胁'],
+      ['tidy', '整洁的'],
+      ['topic', '话题'],
+      ['total', '总的'],
+      ['tough', '艰难的'],
+      ['trade', '贸易'],
+      ['tradition', '传统'],
+      ['transfer', '转移'],
+      ['transform', '转变'],
+      ['transport', '运输'],
+      ['treat', '对待；治疗'],
+      ['trend', '趋势'],
+      ['trust', '信任'],
+      ['typical', '典型的'],
+      ['ultimate', '最终的'],
+      ['unique', '独特的'],
+      ['unite', '联合'],
+      ['universal', '普遍的'],
+      ['update', '更新'],
+      ['upset', '使不安'],
+      ['urban', '城市的'],
+      ['urgent', '紧急的'],
+      ['valuable', '有价值的'],
+      ['various', '各种各样的'],
+      ['vast', '广阔的'],
+      ['vehicle', '车辆'],
+      ['victim', '受害者'],
+      ['victory', '胜利'],
+      ['view', '观点；景色'],
+      ['violence', '暴力'],
+      ['virtue', '美德'],
+      ['visible', '可见的'],
+      ['vision', '视力；愿景'],
+      ['vital', '至关重要的'],
+      ['volume', '体积；音量'],
+      ['voluntary', '自愿的'],
+      ['vote', '投票'],
+      ['wealth', '财富'],
+      ['weapon', '武器'],
+      ['welfare', '福利'],
+      ['willing', '愿意的'],
+      ['withdraw', '撤回；取款'],
+      ['witness', '目击；证人'],
+      ['wonder', '想知道；奇迹'],
+      ['worth', '值得'],
+      ['yield', '产出；屈服']
+  ];
+
+  // 按 word 去重合并静态词书到运行时词库（保留学习进度、补充词书归属）
+  function reconcileWords(existingWords, deleted) {
+    var byWord = {};
+    existingWords.forEach(function (w) {
+      var lw = w.word.toLowerCase();
+      if (!byWord[lw]) byWord[lw] = w;
+    });
+    var result = existingWords.slice();
+    var deletedSet = {};
+    (deleted || []).forEach(function (w) { deletedSet[w.toLowerCase()] = true; });
+    BOOK_DEFS.forEach(function (book) {
+      book.words.forEach(function (e) {
+        var word = (e.word || '').trim();
+        if (!word) return;
+        var lw = word.toLowerCase();
+        if (deletedSet[lw]) return;
+        var existing = byWord[lw];
+        if (existing) {
+          if (existing.book.indexOf(book.key) < 0) existing.book.push(book.key);
+        } else {
+          var w = {
+            id: makeId(),
+            word: word,
+            meaning: e.meaning || '',
+            phonetic: e.phonetic || '',
+            book: [book.key],
+            stage: 0, knowCount: 0, lastReviewDate: '', nextReview: 0, learnedDate: ''
+          };
+          byWord[lw] = w;
+          result.push(w);
+        }
+      });
+    });
+    return result;
+  }
+
+  // ============ 词书筛选 ============
+  function getBookFilter() { return appData.settings.bookFilter || 'all'; }
+  function wordInFilter(w) {
+    var f = getBookFilter();
+    return f === 'all' || (w.book && w.book.indexOf(f) >= 0);
+  }
+  // 词库页独立筛选，不影响学习/复习页
+  function getWordFilter() { return appData.settings.wordFilter || 'all'; }
+  function wordInWordFilter(w) {
+    var f = getWordFilter();
+    return f === 'all' || (w.book && w.book.indexOf(f) >= 0);
+  }
+  function bookCounts() {
+    var c = { all: appData.words.length };
+    BOOK_DEFS.forEach(function (b) { c[b.key] = 0; });
+    appData.words.forEach(function (w) {
+      (w.book || []).forEach(function (k) { if (c[k] !== undefined) c[k]++; });
+    });
+    return c;
+  }
+  function bookTagsHtml(books) {
+    return (books || []).map(function (k) {
+      return '<span class="book-tag">' + esc(bookName(k)) + '</span>';
+    }).join('');
+  }
+  function renderBookFilters() {
+    renderFilterBar('learn-filter', getBookFilter());
+    renderFilterBar('review-filter', getBookFilter());
+  }
+  function renderWordFilter() {
+    renderFilterBar('word-filter', getWordFilter());
+  }
+  function renderFilterBar(id, filter) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var f = filter || 'all';
+    var counts = bookCounts();
+    var html = '<button class="filter-btn' + (f === 'all' ? ' active' : '') + '" data-book="all">全部 ' + counts.all + '</button>';
+    BOOK_DEFS.forEach(function (b) {
+      html += '<button class="filter-btn' + (f === b.key ? ' active' : '') + '" data-book="' + b.key + '">' + esc(b.name) + ' ' + counts[b.key] + '</button>';
+    });
+    el.innerHTML = html;
+  }
+
+  function makeId() {
+    return 't' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  // 字段规范化：缺失/非法字段兜底，并兼容旧版本字段迁移
+  function normalizeWord(w) {
+    return {
+      id: (w && w.id) || makeId(),
+      word: (w && typeof w.word === 'string') ? w.word : '',
+      meaning: (w && typeof w.meaning === 'string') ? w.meaning : '',
+      book: (w && Array.isArray(w.book) && w.book.length) ? w.book.slice() : ['cet4'],
+      stage: (w && typeof w.stage === 'number' && w.stage >= 0 && w.stage <= 5) ? w.stage : 0,
+      knowCount: (w && typeof w.knowCount === 'number') ? w.knowCount
+        : ((w && typeof w.stage === 'number') ? w.stage : 0),
+      lastReviewDate: (w && typeof w.lastReviewDate === 'string') ? w.lastReviewDate
+        : ((w && typeof w.lastLearned === 'string') ? w.lastLearned : ''),
+      nextReview: (w && typeof w.nextReview === 'number') ? w.nextReview : 0,
+      learnedDate: (w && typeof w.learnedDate === 'string') ? w.learnedDate : '',
+      phonetic: (w && typeof w.phonetic === 'string') ? w.phonetic : ''
+    };
+  }
+
+  function defaultData() {
+    return {
+      words: [],
+      settings: { dailyGoal: 20, bookFilter: 'all', wordFilter: 'all' },
+      learn: { date: '', goal: 0, queue: [] },
+      activity: {},
+      deleted: []
+    };
+  }
+
+  // 读取数据：没有 / 损坏 / 非法结构 / 字段缺失 都兜底，并尝试从旧版本迁移
+  function loadData() {
+    initBookDefs();
+    var data = null;
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) data = JSON.parse(raw);
+    } catch (e) {
+      data = null;
+    }
+    if (!data || !Array.isArray(data.words)) {
+      data = defaultData();
+    }
+    data.words = data.words.map(normalizeWord);
+    data.words = reconcileWords(data.words, data.deleted);
+    if (!data.settings || typeof data.settings.dailyGoal !== 'number') {
+      data.settings = { dailyGoal: 20 };
+    }
+    if (typeof data.settings.bookFilter !== 'string') data.settings.bookFilter = 'all';
+    if (typeof data.settings.wordFilter !== 'string') data.settings.wordFilter = 'all';
+    if (!data.learn) {
+      data.learn = { date: '', goal: 0, queue: [] };
+    }
+    if (!data.activity || typeof data.activity !== 'object') {
+      data.activity = {};
+    }
+    if (!Array.isArray(data.deleted)) data.deleted = [];
+    saveData(data); // 写回规范化结果；写入失败会静默
+    return data;
+  }
+
+  function saveData(data) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (e) {
+      // 写入失败静默处理
+    }
+  }
+
+  // ============ 工具 ============
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function dateStr(d) {
+    return d.getFullYear() + '-' +
+           String(d.getMonth() + 1).padStart(2, '0') + '-' +
+           String(d.getDate()).padStart(2, '0');
+  }
+  function todayStr() { return dateStr(new Date()); }
+
+  function startOfToday() {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function addDays(ts, n) { return ts + n * 86400000; }
+
+  function findWord(id) {
+    for (var i = 0; i < appData.words.length; i++) {
+      if (appData.words[i].id === id) return appData.words[i];
+    }
+    return null;
+  }
+
+  // ============ 学习页：只出新词 ============
+  function ensureLearnQueue() {
+    var today = todayStr();
+    if (appData.learn.date === today) {
+      // 沿用今日任务，清理已删除的词 id
+      appData.learn.queue = appData.learn.queue.filter(function (id) { return !!findWord(id); });
+      return;
+    }
+    resetLearnQueue();
+  }
+
+  // 按「每日新词数量」重建今日任务（跨天自动清零、改设置立即生效）
+  function resetLearnQueue() {
+    var today = todayStr();
+    var learned = 0; // 今天已认识的新词数
+    appData.words.forEach(function (w) {
+      if (w.learnedDate === today) learned++;
+    });
+    var goal = appData.settings.dailyGoal;
+    var remaining = Math.max(0, goal - learned);
+    var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
+    var pick = newWords.slice(0, remaining).map(function (w) { return w.id; });
+    appData.learn.date = today;
+    appData.learn.goal = learned + pick.length;
+    appData.learn.queue = pick;
+    saveData(appData);
+  }
+
+  function learnProgress() {
+    var goal = appData.learn.goal;
+    var done = goal - appData.learn.queue.length;
+    return { goal: goal, done: done };
+  }
+
+  function renderLearn() {
+    var p = learnProgress();
+    document.getElementById('learn-progress').textContent =
+      '今日新词 已学 ' + p.done + ' / 目标 ' + p.goal;
+    document.getElementById('daily-goal-input').value = appData.settings.dailyGoal;
+
+    var id = appData.learn.queue[0];
+    var empty = document.getElementById('learn-empty');
+    var main = document.getElementById('learn-main');
+    var inner = document.getElementById('learn-card-inner');
+    var actions = document.getElementById('learn-actions');
+
+    if (!id) {
+      main.style.display = 'none';
+      empty.style.display = 'block';
+      if (appData.learn.goal > 0) {
+        empty.innerHTML = '今日新词已完成 🎉<br><span class="sub">去「复习」页看看有没有到期的词</span>';
+      } else {
+        empty.innerHTML = '词库里没有新词了<br><span class="sub">去「导入」添加新词</span>';
+      }
+      return;
+    }
+    var w = findWord(id);
+    if (!w) {
+      appData.learn.queue.shift();
+      saveData(appData);
+      renderLearn();
+      return;
+    }
+    main.style.display = 'flex';
+    empty.style.display = 'none';
+    document.getElementById('learn-book-tags').innerHTML = bookTagsHtml(w.book);
+    document.getElementById('learn-card-word').textContent = w.word;
+    document.getElementById('learn-card-meaning').textContent = w.meaning;
+    document.getElementById('learn-card-phonetic').textContent = w.phonetic || '';
+    inner.classList.remove('flipped');
+    actions.classList.remove('show');
+  }
+
+  function learnAnswer(know) {
+    var id = appData.learn.queue[0];
+    if (!id) return;
+    var w = findWord(id);
+    if (!w) {
+      appData.learn.queue.shift();
+      saveData(appData);
+      renderLearn();
+      return;
+    }
+    if (know) {
+      w.stage = Math.min(w.stage + 1, 5);
+      w.nextReview = addDays(startOfToday(), INTERVALS[w.stage]);
+      w.knowCount = (w.knowCount || 0) + 1;
+      if (!w.learnedDate) w.learnedDate = todayStr();
+      appData.learn.queue.shift(); // 移除，学完
+    } else {
+      w.stage = 1;
+      w.nextReview = addDays(startOfToday(), 1); // 明天从 1 天重新开始
+      appData.learn.queue.push(appData.learn.queue.shift()); // 移到队尾，当天再出现
+    }
+    recordActivity();
+    saveData(appData);
+    renderLearn();
+    renderStats();
+  }
+
+  // ============ 复习页：只出到期词 ============
+  var reviewQueue = [];
+  var reviewIndex = 0;
+
+  function buildReviewQueue() {
+    var now = Date.now();
+    var due = appData.words.filter(function (w) {
+      return w.stage > 0 && w.nextReview <= now && wordInFilter(w);
+    });
+    due.sort(function (a, b) { return a.nextReview - b.nextReview; });
+    reviewQueue = due.map(function (w) { return w.id; });
+    reviewIndex = 0;
+  }
+
+  function reviewStats() {
+    var due = reviewQueue.length - reviewIndex;
+    var today = todayStr();
+    var done = 0;
+    appData.words.forEach(function (w) {
+      if (w.stage > 0 && w.lastReviewDate === today) done++;
+    });
+    return { due: due, done: done };
+  }
+
+  function renderReview() {
+    var s = reviewStats();
+    document.getElementById('review-progress').textContent =
+      '今日待复习 ' + s.due + ' 个，已完成 ' + s.done + ' 个';
+
+    var main = document.getElementById('review-main');
+    var empty = document.getElementById('review-empty');
+    var inner = document.getElementById('review-card-inner');
+    var actions = document.getElementById('review-actions');
+
+    if (reviewIndex >= reviewQueue.length) {
+      main.style.display = 'none';
+      empty.style.display = 'block';
+      return;
+    }
+    var w = findWord(reviewQueue[reviewIndex]);
+    if (!w) {
+      reviewIndex++;
+      renderReview();
+      return;
+    }
+    main.style.display = 'flex';
+    empty.style.display = 'none';
+    document.getElementById('review-book-tags').innerHTML = bookTagsHtml(w.book);
+    document.getElementById('review-card-word').textContent = w.word;
+    document.getElementById('review-card-meaning').textContent = w.meaning;
+    document.getElementById('review-card-phonetic').textContent = w.phonetic || '';
+    inner.classList.remove('flipped');
+    actions.classList.remove('show');
+  }
+
+  function reviewAnswer(know) {
+    var w = findWord(reviewQueue[reviewIndex]);
+    if (!w) return;
+    if (know) {
+      w.stage = Math.min(w.stage + 1, 5);
+      w.nextReview = addDays(startOfToday(), INTERVALS[w.stage]);
+      w.knowCount = (w.knowCount || 0) + 1;
+      w.lastReviewDate = todayStr();
+      reviewIndex++;
+    } else {
+      w.stage = 1;
+      w.nextReview = addDays(startOfToday(), 1); // 明天从 1 天重新开始
+      w.lastReviewDate = todayStr();
+      reviewQueue.push(w.id); // 移到队尾，当天再出现
+      reviewIndex++;
+    }
+    recordActivity();
+    saveData(appData);
+    renderReview();
+    renderStats();
+  }
+
+  // ============ 学习统计 ============
+  function recordActivity() {
+    var t = todayStr();
+    appData.activity[t] = (appData.activity[t] || 0) + 1;
+  }
+
+  function calcOverallStats() {
+    var totalKnow = 0;
+    appData.words.forEach(function (w) { totalKnow += (w.knowCount || 0); });
+    var streak = 0;
+    var d = new Date();
+    // 今天还没打卡就从昨天开始算连续天数
+    if (!(appData.activity[dateStr(d)] > 0)) d.setDate(d.getDate() - 1);
+    while (appData.activity[dateStr(d)] > 0) {
+      streak++;
+      d.setDate(d.getDate() - 1);
+    }
+    return { totalKnow: totalKnow, streak: streak };
+  }
+
+  function renderStats() {
+    var s = calcOverallStats();
+    document.getElementById('mini-stats').innerHTML =
+      '累计 <b>' + s.totalKnow + '</b> · 连续 <b>' + s.streak + '</b> 天';
+    renderChart();
+    renderBookStats();
+  }
+
+  function renderChart() {
+    var el = document.getElementById('stat-chart');
+    if (!el) return;
+    var days = 14;
+    var data = [];
+    for (var i = days - 1; i >= 0; i--) {
+      var dd = new Date(Date.now() - i * 86400000);
+      data.push(appData.activity[dateStr(dd)] || 0);
+    }
+    var max = Math.max.apply(null, data.concat([1]));
+    var W = 320, H = 52, pad = 3;
+    var step = (W - pad * 2) / (days - 1);
+    var xs = [], ys = [];
+    data.forEach(function (v, i) {
+      xs.push(pad + i * step);
+      ys.push(H - pad - (v / max) * (H - pad * 2));
+    });
+    var linePts = data.map(function (_, i) {
+      return xs[i].toFixed(1) + ',' + ys[i].toFixed(1);
+    }).join(' ');
+    var areaPts = (pad + ',' + (H - pad)) + ' ' + linePts + ' ' +
+      (pad + (days - 1) * step).toFixed(1) + ',' + (H - pad);
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+      '<polygon points="' + areaPts + '" fill="#2563eb" opacity="0.08"/>' +
+      '<polyline points="' + linePts + '" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<circle cx="' + xs[days - 1].toFixed(1) + '" cy="' + ys[days - 1].toFixed(1) + '" r="2.5" fill="#2563eb"/>' +
+      '</svg>';
+    el.innerHTML = svg;
+  }
+
+  // 词书统计：每本词书的总词数、已学、待复习 + 进度条
+  function renderBookStats() {
+    var el = document.getElementById('book-stats');
+    if (!el) return;
+    var now = Date.now();
+    var html = '<div class="book-stats-title">词书统计</div>';
+    BOOK_DEFS.forEach(function (b) {
+      var total = 0, learned = 0, due = 0;
+      appData.words.forEach(function (w) {
+        if (w.book && w.book.indexOf(b.key) >= 0) {
+          total++;
+          if (w.stage > 0) learned++;
+          if (w.stage > 0 && w.nextReview <= now) due++;
+        }
+      });
+      var pct = total > 0 ? Math.round(learned / total * 100) : 0;
+      html += '<div class="book-stat-row">' +
+        '<div class="book-stat-head">' +
+          '<span class="book-stat-name">' + esc(b.name) + '</span>' +
+          '<span class="book-stat-nums">总 ' + total + ' · 已学 ' + learned + ' · 待复习 ' + due + '</span>' +
+        '</div>' +
+        '<div class="book-stat-bar"><div class="book-stat-fill" style="width:' + pct + '%"></div></div>' +
+      '</div>';
+    });
+    el.innerHTML = html;
+  }
+
+  // ============ 发音 ============
+  // 优先用有道真人发音（联网，美音），失败/离线回退到浏览器 TTS
+  function speak(word) {
+    var url = 'https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(word) + '&type=2';
+    var audio = new Audio(url);
+    var handled = false;
+    function fallback() {
+      if (handled) return;
+      handled = true;
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(word);
+      u.lang = 'en-US';
+      u.rate = 0.9;
+      window.speechSynthesis.speak(u);
+    }
+    audio.onerror = fallback;
+    audio.play().catch(fallback);
+  }
+
+  // ============ 词库列表 ============
+  function renderWordList() {
+    var list = document.getElementById('word-list');
+    var empty = document.getElementById('word-list-empty');
+    var words = appData.words.filter(wordInWordFilter);
+    if (words.length === 0) {
+      list.innerHTML = '';
+      empty.style.display = 'block';
+      empty.textContent = appData.words.length === 0
+        ? '词库为空，去「导入」添加单词'
+        : '该词书暂无词汇';
+      return;
+    }
+    empty.style.display = 'none';
+    list.innerHTML = words.map(function (w) {
+      return '<div class="word-item">' +
+        '<div class="word-item-main">' +
+          '<div class="word-item-head">' +
+            '<span class="word-item-word">' + esc(w.word) + '</span>' +
+            bookTagsHtml(w.book) +
+          '</div>' +
+          '<span class="word-item-meaning">' + esc(w.meaning) + '</span>' +
+        '</div>' +
+        '<button class="word-item-del" data-id="' + w.id + '">删除</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function formatDate(ts) {
+    var d = new Date(ts);
+    return (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  // 已学单词：stage > 0 的词，按最近学习时间倒序
+  function renderLearned() {
+    var list = document.getElementById('learned-list');
+    var empty = document.getElementById('learned-empty');
+    var learned = appData.words.filter(function (w) { return w.stage > 0; });
+    if (learned.length === 0) {
+      list.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    learned.sort(function (a, b) {
+      var ta = Math.max(
+        a.learnedDate ? new Date(a.learnedDate + 'T00:00:00').getTime() : 0,
+        a.lastReviewDate ? new Date(a.lastReviewDate + 'T00:00:00').getTime() : 0
+      );
+      var tb = Math.max(
+        b.learnedDate ? new Date(b.learnedDate + 'T00:00:00').getTime() : 0,
+        b.lastReviewDate ? new Date(b.lastReviewDate + 'T00:00:00').getTime() : 0
+      );
+      return tb - ta;
+    });
+    list.innerHTML = learned.map(function (w) {
+      var meta = '认识 ' + (w.knowCount || 0) + ' 次';
+      if (w.nextReview > 0) meta += ' · 下次 ' + formatDate(w.nextReview);
+      return '<div class="word-item">' +
+        '<div class="word-item-main">' +
+          '<div class="word-item-head">' +
+            '<span class="word-item-word">' + esc(w.word) + '</span>' +
+            bookTagsHtml(w.book) +
+          '</div>' +
+          '<span class="word-item-meaning">' + esc(w.meaning) + '</span>' +
+          '<span class="word-item-meta">' + meta + '</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function deleteWord(id) {
+    var w = findWord(id);
+    appData.words = appData.words.filter(function (x) { return x.id !== id; });
+    // 记入删除名单，避免刷新后被静态词库重新合并回来
+    if (w && appData.deleted.indexOf(w.word.toLowerCase()) < 0) {
+      appData.deleted.push(w.word.toLowerCase());
+    }
+
+    // 学习队列：移除该词并调整目标
+    var inLearnQueue = appData.learn.queue.indexOf(id) >= 0;
+    appData.learn.queue = appData.learn.queue.filter(function (qid) { return qid !== id; });
+    if (w && (inLearnQueue || w.learnedDate === todayStr())) {
+      appData.learn.goal = Math.max(0, appData.learn.goal - 1);
+    }
+
+    // 复习队列：移除该词
+    var rPos = reviewQueue.indexOf(id);
+    if (rPos >= 0) {
+      reviewQueue = reviewQueue.filter(function (qid) { return qid !== id; });
+      if (rPos < reviewIndex) reviewIndex--;
+    }
+
+    saveData(appData);
+    renderWordList();
+    renderBookFilters();
+    renderWordFilter();
+    renderLearn();
+    renderReview();
+    renderStats();
+  }
+
+  document.getElementById('word-list').addEventListener('click', function (e) {
+    var btn = e.target.closest('.word-item-del');
+    if (!btn) return;
+    var id = btn.dataset.id;
+    var word = findWord(id);
+    if (!word) return;
+    if (confirm('确定删除「' + word.word + '」吗？')) {
+      deleteWord(id);
+    }
+  });
+
+  // ============ 导入 ============
+  // 匹配词书名（name 或 key）
+  function matchBookKey(t) {
+    for (var i = 0; i < BOOK_DEFS.length; i++) {
+      var b = BOOK_DEFS[i];
+      if (t === b.key || t === b.name) return b.key;
+    }
+    return null;
+  }
+
+  // 解析导入文本：第一行可写词书名；词已存在则只补词书归属，不覆盖进度
+  function parseImport(text, defaultBook) {
+    var lines = String(text).split(/\r?\n/);
+    var book = defaultBook || 'cet4';
+    var pairs = [];
+    var skip = 0;
+    var firstDone = false;
+    lines.forEach(function (line) {
+      var t = line.trim();
+      if (!t) return;
+      if (!firstDone) {
+        firstDone = true;
+        var bk = matchBookKey(t);
+        if (bk) { book = bk; return; }
+      }
+      var comma = t.indexOf(',');
+      var cnComma = t.indexOf('，');
+      var idx = -1;
+      if (comma >= 0 && cnComma >= 0) idx = Math.min(comma, cnComma);
+      else if (comma >= 0) idx = comma;
+      else if (cnComma >= 0) idx = cnComma;
+      if (idx <= 0) { skip++; return; }
+      var word = t.slice(0, idx).trim();
+      var meaning = t.slice(idx + 1).trim();
+      if (!word || !meaning) { skip++; return; }
+      pairs.push({ word: word, meaning: meaning });
+    });
+
+    var byWord = {};
+    appData.words.forEach(function (w) { byWord[w.word.toLowerCase()] = w; });
+    var added = 0, merged = 0;
+    pairs.forEach(function (p) {
+      var lw = p.word.toLowerCase();
+      var existing = byWord[lw];
+      if (existing) {
+        if (existing.book.indexOf(book) < 0) { existing.book.push(book); merged++; }
+      } else {
+        var nw = {
+          id: makeId(), word: p.word, meaning: p.meaning, phonetic: '',
+          book: [book], stage: 0, knowCount: 0, lastReviewDate: '', nextReview: 0, learnedDate: ''
+        };
+        appData.words.push(nw);
+        byWord[lw] = nw;
+        added++;
+      }
+    });
+    return { book: book, added: added, merged: merged, skip: skip };
+  }
+
+  document.getElementById('import-btn').addEventListener('click', function () {
+    var ta = document.getElementById('import-text');
+    var result = document.getElementById('import-result');
+    var text = ta.value;
+    if (!text.trim()) {
+      result.textContent = '请先粘贴要导入的内容';
+      result.className = 'err';
+      return;
+    }
+    var defaultBook = document.getElementById('import-book').value;
+    var r = parseImport(text, defaultBook);
+    if (r.added === 0 && r.merged === 0) {
+      result.textContent = '没有可导入的新词（格式：单词,释义）';
+      result.className = 'err';
+      return;
+    }
+    saveData(appData);
+    ta.value = '';
+    result.textContent = '新增 ' + r.added + ' 词，合并 ' + r.merged + ' 词' + (r.skip > 0 ? '，跳过 ' + r.skip + ' 行' : '');
+    result.className = 'ok';
+    renderWordList();
+    renderBookFilters();
+    renderWordFilter();
+    renderBookStats();
+    // 新导入的词若今日新词未满，补进学习队列
+    if (appData.learn.queue.length === 0 && appData.learn.date === todayStr()) {
+      resetLearnQueue();
+    }
+    renderLearn();
+  });
+
+  // ============ 每日新词数量设置 ============
+  document.getElementById('daily-goal-input').addEventListener('change', function () {
+    var v = parseInt(this.value, 10);
+    if (!v || v < 1) v = 1;
+    if (v > 500) v = 500;
+    this.value = v;
+    appData.settings.dailyGoal = v;
+    saveData(appData);
+    resetLearnQueue(); // 立即生效
+    renderLearn();
+  });
+
+  // ============ 卡片翻转 / 按钮 / 发音 ============
+  function bindCard(cardId, innerId, actionsId, knowId, dontId, speakId, answerFn) {
+    document.getElementById(cardId).addEventListener('click', function () {
+      var inner = document.getElementById(innerId);
+      var actions = document.getElementById(actionsId);
+      var flipped = inner.classList.toggle('flipped');
+      actions.classList.toggle('show', flipped);
+    });
+    document.getElementById(knowId).addEventListener('click', function () { answerFn(true); });
+    document.getElementById(dontId).addEventListener('click', function () { answerFn(false); });
+    document.getElementById(speakId).addEventListener('click', function () {
+      var w = null;
+      if (answerFn === learnAnswer) {
+        w = findWord(appData.learn.queue[0]);
+      } else {
+        w = findWord(reviewQueue[reviewIndex]);
+      }
+      if (w) speak(w.word);
+    });
+  }
+
+  bindCard('learn-card', 'learn-card-inner', 'learn-actions',
+           'learn-know', 'learn-dont', 'learn-speak', learnAnswer);
+  bindCard('review-card', 'review-card-inner', 'review-actions',
+           'review-know', 'review-dont', 'review-speak', reviewAnswer);
+
+  // ============ 视图切换 ============
+  function switchView(name) {
+    // 顶部 tab 高亮
+    document.querySelectorAll('nav.top-tabs button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.view === name);
+    });
+    // 底部 tab 高亮
+    document.querySelectorAll('nav.tabs button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.view === name);
+    });
+    // 内容
+    document.querySelectorAll('main.view').forEach(function (v) {
+      v.classList.remove('active');
+    });
+    document.getElementById('view-' + name).classList.add('active');
+
+    if (name === 'study') {
+      ensureLearnQueue();
+      renderLearn();
+    } else if (name === 'review') {
+      buildReviewQueue();
+      renderReview();
+    } else if (name === 'words') {
+      renderWordList();
+      renderBookStats();
+    } else if (name === 'learned') {
+      renderLearned();
+    }
+  }
+
+  document.querySelectorAll('nav.top-tabs button, nav.tabs button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      switchView(btn.dataset.view);
+    });
+  });
+
+  // 学习/复习页筛选按钮
+  ['learn-filter', 'review-filter'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', function (e) {
+      var btn = e.target.closest('.filter-btn');
+      if (!btn) return;
+      appData.settings.bookFilter = btn.dataset.book;
+      saveData(appData);
+      renderBookFilters();
+      resetLearnQueue();
+      buildReviewQueue();
+      renderLearn();
+      renderReview();
+    });
+  });
+
+  // 词库页筛选按钮（独立，不影响学习/复习页）
+  document.getElementById('word-filter').addEventListener('click', function (e) {
+    var btn = e.target.closest('.filter-btn');
+    if (!btn) return;
+    appData.settings.wordFilter = btn.dataset.book;
+    saveData(appData);
+    renderWordFilter();
+    renderWordList();
+  });
+
+  // ============ 初始化 ============
+  var appData = loadData();
+  ensureLearnQueue();
+  renderBookFilters();
+  renderWordFilter();
+  renderLearn();
+  renderWordList();
+  renderStats();
+  switchView('study');
+</script>
+</body>
+</html>
