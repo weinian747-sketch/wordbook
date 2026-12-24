@@ -1768,8 +1768,8 @@
   }
 
   function calcOverallStats() {
-    var totalKnow = 0;
-    appData.words.forEach(function (w) { totalKnow += (w.knowCount || 0); });
+    var totalLearned = 0;
+    appData.words.forEach(function (w) { if (w.stage > 0) totalLearned++; });
     var streak = 0;
     var d = new Date();
     // 今天还没打卡就从昨天开始算连续天数
@@ -1778,7 +1778,7 @@
       streak++;
       d.setDate(d.getDate() - 1);
     }
-    return { totalKnow: totalKnow, streak: streak };
+    return { totalLearned: totalLearned, streak: streak };
   }
 
   function updateReviewBadge() {
@@ -1795,7 +1795,7 @@
   function renderStats() {
     var s = calcOverallStats();
     document.getElementById('mini-stats').innerHTML =
-      '累计 <b>' + s.totalKnow + '</b> · 连续 <b>' + s.streak + '</b> 天';
+      '已学 <b>' + s.totalLearned + '</b> · 连续 <b>' + s.streak + '</b> 天';
     renderChart();
     renderBookStats();
     updateReviewBadge();
