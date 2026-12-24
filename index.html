@@ -262,6 +262,113 @@
     border-radius: 999px;
   }
 
+  /* 练习模式切换 */
+  .mode-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 8px 0;
+    font-size: 15px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .mode-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* 拼写模式 */
+  .spell-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    min-height: 140px;
+  }
+  .spell-meaning {
+    font-size: 22px;
+    text-align: center;
+    line-height: 1.6;
+    white-space: pre-line;
+    word-break: break-word;
+  }
+  .spell-row {
+    display: flex;
+    gap: 10px;
+  }
+  .spell-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    font-size: 18px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: none;
+  }
+  .spell-row input:focus { border-color: var(--primary); }
+  .spell-btn {
+    margin-top: 0;
+    padding: 12px 20px;
+    flex-shrink: 0;
+  }
+  .spell-result {
+    text-align: center;
+    font-size: 16px;
+    min-height: 24px;
+  }
+  .spell-result.ok { color: #16a34a; }
+  .spell-result.err { color: #dc2626; }
+
+  /* 测验模式 */
+  .quiz-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    min-height: 140px;
+  }
+  .quiz-question {
+    font-size: 26px;
+    font-weight: 700;
+    text-align: center;
+    word-break: break-word;
+  }
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .quiz-option {
+    padding: 14px;
+    font-size: 16px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: left;
+    word-break: break-word;
+  }
+  .quiz-option:active { background: #f3f4f6; }
+  .quiz-option.right { background: #dcfce7; border-color: #16a34a; }
+  .quiz-option.wrong { background: #fee2e2; border-color: #dc2626; }
+  .quiz-result {
+    text-align: center;
+    font-size: 16px;
+    min-height: 24px;
+  }
+  .quiz-result.ok { color: #16a34a; }
+  .quiz-result.err { color: #dc2626; }
+
   /* 卡片 */
   .card { perspective: 1200px; }
   .card-inner {
@@ -581,6 +688,11 @@
     </div>
     <div class="stat-chart" id="stat-chart"></div>
     <div id="learn-main" class="study-body">
+      <div class="mode-row" id="learn-mode-row">
+        <button class="mode-btn active" data-mode="flip">翻卡</button>
+        <button class="mode-btn" data-mode="spell">拼写</button>
+        <button class="mode-btn" data-mode="quiz">测验</button>
+      </div>
       <div class="study-top">
         <span class="progress" id="learn-progress">—</span>
       </div>
@@ -598,6 +710,19 @@
             <button class="speak-btn" id="learn-speak-back" title="朗读" style="display:none;">🔊</button>
           </div>
         </div>
+      </div>
+      <div class="spell-box" id="learn-spell" style="display:none;">
+        <div class="spell-meaning" id="learn-spell-meaning"></div>
+        <div class="spell-row">
+          <input type="text" id="learn-spell-input" placeholder="输入英文单词" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="btn spell-btn" id="learn-spell-btn">确认</button>
+        </div>
+        <div class="spell-result" id="learn-spell-result"></div>
+      </div>
+      <div class="quiz-box" id="learn-quiz" style="display:none;">
+        <div class="quiz-question" id="learn-quiz-question"></div>
+        <div class="quiz-options" id="learn-quiz-options"></div>
+        <div class="quiz-result" id="learn-quiz-result"></div>
       </div>
       <div class="word-progress" id="learn-word-progress" style="display:none;"></div>
       <div class="actions" id="learn-actions">
@@ -1489,7 +1614,7 @@
   function defaultData() {
     return {
       words: [],
-      settings: { dailyGoal: 20, masteryCount: 3, bookFilter: 'all', wordFilter: 'all' },
+      settings: { dailyGoal: 20, masteryCount: 3, practiceMode: 'flip', bookFilter: 'all', wordFilter: 'all' },
       learn: { date: '', goal: 0, queue: [] },
       activity: {},
       deleted: []
@@ -1517,6 +1642,7 @@
     if (typeof data.settings.bookFilter !== 'string') data.settings.bookFilter = 'all';
     if (typeof data.settings.wordFilter !== 'string') data.settings.wordFilter = 'all';
     if (typeof data.settings.masteryCount !== 'number' || data.settings.masteryCount < 1) data.settings.masteryCount = 3;
+    if (typeof data.settings.practiceMode !== 'string') data.settings.practiceMode = 'flip';
     if (!data.learn) {
       data.learn = { date: '', goal: 0, queue: [] };
     }
@@ -1636,7 +1762,7 @@
     });
     var goal = appData.settings.dailyGoal;
     var remaining = Math.max(0, goal - learned);
-    appData.words.forEach(function (w) { if (w.stage === 0) { delete w._learnEn; delete w._learnCn; } });
+    appData.words.forEach(function (w) { if (w.stage === 0) { delete w._learnEn; delete w._learnCn; delete w._pract; } });
     var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
     // 高频词优先：按词频排名从小到大排序（越常用越靠前，未收录排最后）
     var fm = wordFreqMap();
@@ -1656,6 +1782,97 @@
     var goal = appData.learn.goal;
     var done = goal - appData.learn.queue.length;
     return { goal: goal, done: done };
+  }
+
+  function setLearnModeUI(mode) {
+    var card = document.getElementById('learn-card');
+    var spell = document.getElementById('learn-spell');
+    var quiz = document.getElementById('learn-quiz');
+    var actions = document.getElementById('learn-actions');
+    card.style.display = (mode === 'flip') ? 'block' : 'none';
+    spell.style.display = (mode === 'spell') ? 'flex' : 'none';
+    quiz.style.display = (mode === 'quiz') ? 'flex' : 'none';
+    actions.style.display = (mode === 'flip') ? '' : 'none';
+  }
+
+  function pickLearnWord() {
+    var idx = Math.floor(Math.random() * appData.learn.queue.length);
+    var id = appData.learn.queue[idx];
+    var w = findWord(id);
+    if (!w) {
+      appData.learn.queue.splice(idx, 1);
+      saveData(appData);
+      renderLearn();
+      return null;
+    }
+    appData.learn.current = id;
+    return w;
+  }
+
+  function learnPracticeProgress(need) {
+    var wprog = document.getElementById('learn-word-progress');
+    if (!wprog) return;
+    var w = findWord(appData.learn.current);
+    var cnt = w ? (w._pract || 0) : 0;
+    wprog.style.display = 'inline-block';
+    wprog.textContent = '已答对 ' + cnt + '/' + need;
+  }
+
+  function renderLearnSpell() {
+    var need = appData.settings.masteryCount || 3;
+    var w = pickLearnWord();
+    if (!w) return;
+    document.getElementById('learn-spell-meaning').textContent = w.meaning;
+    var input = document.getElementById('learn-spell-input');
+    input.value = '';
+    input.disabled = false;
+    document.getElementById('learn-spell-btn').disabled = false;
+    document.getElementById('learn-spell-result').textContent = '';
+    document.getElementById('learn-spell-result').className = '';
+    learnPracticeProgress(need);
+    input.focus();
+  }
+
+  function renderLearnQuiz() {
+    var need = appData.settings.masteryCount || 3;
+    var w = pickLearnWord();
+    if (!w) return;
+    var dir = Math.random() < 0.5 ? 'en' : 'cn';
+    appData.learn.currentDir = dir;
+    document.getElementById('learn-quiz-question').textContent = dir === 'en' ? w.word : w.meaning;
+    var optBox = document.getElementById('learn-quiz-options');
+    optBox.innerHTML = '';
+    var opts = buildQuizOptions(w, dir);
+    opts.forEach(function (o) {
+      var b = document.createElement('button');
+      b.className = 'quiz-option';
+      b.textContent = o.text;
+      b.dataset.right = o.right ? '1' : '0';
+      optBox.appendChild(b);
+    });
+    document.getElementById('learn-quiz-result').textContent = '';
+    document.getElementById('learn-quiz-result').className = '';
+    learnPracticeProgress(need);
+  }
+
+  function buildQuizOptions(w, dir) {
+    var correct = dir === 'en' ? w.meaning : w.word;
+    var opts = [{ text: correct, right: true }];
+    var used = [correct];
+    var guard = 0;
+    while (opts.length < 4 && guard++ < 300) {
+      var c = appData.words[Math.floor(Math.random() * appData.words.length)];
+      var txt = dir === 'en' ? c.meaning : c.word;
+      if (!txt || used.indexOf(txt) >= 0) continue;
+      used.push(txt);
+      opts.push({ text: txt, right: false });
+    }
+    while (opts.length < 4) opts.push({ text: '—', right: false });
+    for (var j = opts.length - 1; j > 0; j--) {
+      var k = Math.floor(Math.random() * (j + 1));
+      var t = opts[j]; opts[j] = opts[k]; opts[k] = t;
+    }
+    return opts;
   }
 
   function renderLearn() {
@@ -1682,6 +1899,11 @@
       }
       return;
     }
+
+    var mode = appData.settings.practiceMode || 'flip';
+    setLearnModeUI(mode);
+    if (mode === 'spell') { renderLearnSpell(); return; }
+    if (mode === 'quiz') { renderLearnQuiz(); return; }
 
     var need = appData.settings.masteryCount || 3;
 
@@ -1752,6 +1974,29 @@
       renderLearn();
       return;
     }
+    var mode = appData.settings.practiceMode || 'flip';
+    if (mode !== 'flip') {
+      // 拼写/测验：单一答对计数
+      var need2 = appData.settings.masteryCount || 3;
+      if (know) {
+        w.knowCount = (w.knowCount || 0) + 1;
+        w._pract = (w._pract || 0) + 1;
+        if (w._pract >= need2) {
+          w.stage = 1;
+          w.nextReview = addDays(startOfToday(), 1);
+          if (!w.learnedDate) w.learnedDate = todayStr();
+          delete w._pract;
+          appData.learn.queue = appData.learn.queue.filter(function (qid) { return qid !== id; });
+        }
+      }
+      appData.learn.current = null;
+      recordActivity();
+      saveData(appData);
+      renderLearn();
+      renderStats();
+      return;
+    }
+
     var dir = appData.learn.currentDir;
 
     if (know) {
@@ -2276,6 +2521,72 @@
     appData.settings.masteryCount = v;
     saveData(appData);
     renderLearn();
+  });
+
+  // ============ 练习模式切换 ============
+  document.querySelectorAll('#learn-mode-row .mode-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var mode = this.dataset.mode;
+      appData.settings.practiceMode = mode;
+      saveData(appData);
+      document.querySelectorAll('#learn-mode-row .mode-btn').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+      renderLearn();
+    });
+  });
+
+  // ============ 拼写模式 ============
+  function spellCheck() {
+    var id = appData.learn.current;
+    var w = findWord(id);
+    if (!w) return;
+    var input = document.getElementById('learn-spell-input');
+    var val = input.value.trim().toLowerCase();
+    if (!val) return;
+    var result = document.getElementById('learn-spell-result');
+    if (val === w.word.toLowerCase()) {
+      result.textContent = '✓ 正确';
+      result.className = 'ok';
+      learnAnswer(true);
+    } else {
+      result.textContent = '✗ 正确答案：' + w.word;
+      result.className = 'err';
+      input.disabled = true;
+      document.getElementById('learn-spell-btn').disabled = true;
+      setTimeout(function () { learnAnswer(false); }, 1500);
+    }
+  }
+  document.getElementById('learn-spell-btn').addEventListener('click', spellCheck);
+  document.getElementById('learn-spell-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') spellCheck();
+  });
+
+  // ============ 测验模式 ============
+  document.getElementById('learn-quiz-options').addEventListener('click', function (e) {
+    var btn = e.target.closest('.quiz-option');
+    if (!btn || btn.disabled) return;
+    var id = appData.learn.current;
+    var w = findWord(id);
+    if (!w) return;
+    var right = btn.dataset.right === '1';
+    var result = document.getElementById('learn-quiz-result');
+    var opts = document.querySelectorAll('#learn-quiz-options .quiz-option');
+    opts.forEach(function (o) {
+      o.disabled = true;
+      if (o.dataset.right === '1') o.classList.add('right');
+    });
+    if (right) {
+      btn.classList.add('right');
+      result.textContent = '✓ 正确';
+      result.className = 'ok';
+      learnAnswer(true);
+    } else {
+      btn.classList.add('wrong');
+      result.textContent = '✗ 正确答案已标绿';
+      result.className = 'err';
+      setTimeout(function () { learnAnswer(false); }, 1500);
+    }
   });
 
   // ============ 卡片翻转 / 按钮 / 发音 ============
