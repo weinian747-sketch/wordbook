@@ -37,7 +37,7 @@
   }
   .title-row {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
   }
   .title {
@@ -50,6 +50,27 @@
     color: var(--muted);
   }
   .mini-stats b { color: var(--primary); font-size: 15px; }
+  .title-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .focus-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .focus-btn.on {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    font-weight: 600;
+  }
   nav.top-tabs {
     display: flex;
     gap: 8px;
@@ -470,13 +491,24 @@
   @media (max-height: 640px) {
     .stat-chart { display: none; }
   }
+
+  /* 专注模式：隐藏非学习元素，只留卡片和进度 */
+  body.focus header .top-tabs { display: none; }
+  body.focus header .mini-stats { display: none; }
+  body.focus nav.tabs { display: none; }
+  body.focus #view-study .book-filter { display: none; }
+  body.focus #view-study .setting-row { display: none; }
+  body.focus #view-study .stat-chart { display: none; }
 </style>
 </head>
 <body>
   <header>
     <div class="title-row">
       <div class="title">背单词</div>
-      <div class="mini-stats" id="mini-stats">累计 <b>0</b> · 连续 <b>0</b> 天</div>
+      <div class="title-right">
+        <div class="mini-stats" id="mini-stats">累计 <b>0</b> · 连续 <b>0</b> 天</div>
+        <button id="focus-btn" class="focus-btn" title="专注模式（Esc 退出）">专注</button>
+      </div>
     </div>
     <nav class="top-tabs">
       <button data-view="study" class="active">学习</button>
@@ -2144,6 +2176,24 @@
     saveData(appData);
     renderWordFilter();
     renderWordList();
+  });
+
+  // ============ 专注模式 ============
+  var focusBtn = document.getElementById('focus-btn');
+  function setFocus(on) {
+    document.body.classList.toggle('focus', on);
+    if (focusBtn) {
+      focusBtn.textContent = on ? '退出专注' : '专注';
+      focusBtn.classList.toggle('on', on);
+    }
+  }
+  focusBtn.addEventListener('click', function () {
+    setFocus(!document.body.classList.contains('focus'));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.body.classList.contains('focus')) {
+      setFocus(false);
+    }
   });
 
   // ============ 初始化 ============
