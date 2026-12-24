@@ -303,11 +303,15 @@
     text-align: center;
   }
   .card-meaning {
-    font-size: 26px;
-    color: var(--muted);
+    font-size: 18px;
+    color: var(--text);
     word-break: break-word;
-    text-align: center;
-    line-height: 1.5;
+    text-align: left;
+    line-height: 1.6;
+    white-space: pre-line;
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
   }
   .card-tip {
     position: absolute;
@@ -478,7 +482,7 @@
   @media (max-width: 480px) {
     .title { font-size: 24px; }
     .card-word { font-size: 34px; }
-    .card-meaning { font-size: 22px; }
+    .card-meaning { font-size: 16px; }
     .act { font-size: 16px; padding: 14px; }
     .speak-btn { font-size: 24px; }
   }
