@@ -536,7 +536,6 @@
       <div class="card" id="learn-card">
         <div class="card-inner" id="learn-card-inner">
           <div class="card-face card-front">
-            <div class="book-tags" id="learn-book-tags"></div>
             <div class="card-word" id="learn-card-word">—</div>
             <div class="card-phonetic" id="learn-card-phonetic"></div>
             <div class="card-tip" id="learn-card-tip">点击卡片看释义</div>
@@ -566,7 +565,6 @@
       <div class="card" id="review-card">
         <div class="card-inner" id="review-card-inner">
           <div class="card-face card-front">
-            <div class="book-tags" id="review-book-tags"></div>
             <div class="card-word" id="review-card-word">—</div>
             <div class="card-phonetic" id="review-card-phonetic"></div>
             <div class="card-tip" id="review-card-tip">点击卡片看释义</div>
@@ -1605,7 +1603,6 @@
 
     main.style.display = 'flex';
     empty.style.display = 'none';
-    document.getElementById('learn-book-tags').innerHTML = bookTagsHtml(w.book);
     if (dir === 'en') {
       document.getElementById('learn-card-word').textContent = w.word;
       document.getElementById('learn-card-meaning').textContent = w.meaning;
@@ -1708,7 +1705,6 @@
     }
     main.style.display = 'flex';
     empty.style.display = 'none';
-    document.getElementById('review-book-tags').innerHTML = bookTagsHtml(w.book);
     var dir = Math.random() < 0.5 ? 'en' : 'cn';
     document.getElementById('review-card-word').textContent = dir === 'en' ? w.word : w.meaning;
     document.getElementById('review-card-meaning').textContent = dir === 'en' ? w.meaning : w.word;
