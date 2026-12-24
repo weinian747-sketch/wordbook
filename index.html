@@ -564,6 +564,8 @@
           </div>
           <div class="card-face card-back">
             <div class="card-meaning" id="learn-card-meaning">—</div>
+            <div class="card-phonetic" id="learn-card-back-phonetic" style="display:none;"></div>
+            <button class="speak-btn" id="learn-speak-back" title="朗读" style="display:none;">🔊</button>
           </div>
         </div>
       </div>
@@ -593,6 +595,8 @@
           </div>
           <div class="card-face card-back">
             <div class="card-meaning" id="review-card-meaning">—</div>
+            <div class="card-phonetic" id="review-card-back-phonetic" style="display:none;"></div>
+            <button class="speak-btn" id="review-speak-back" title="朗读" style="display:none;">🔊</button>
           </div>
         </div>
       </div>
@@ -1638,6 +1642,11 @@
     }
     document.getElementById('learn-card').classList.toggle('rev', dir === 'cn');
     document.getElementById('learn-speak').style.display = dir === 'en' ? '' : 'none';
+    var backPhon = document.getElementById('learn-card-back-phonetic');
+    var backPhonText = dir === 'cn' ? (w.phonetic || '') : '';
+    backPhon.textContent = backPhonText;
+    backPhon.style.display = backPhonText ? '' : 'none';
+    document.getElementById('learn-speak-back').style.display = dir === 'cn' ? '' : 'none';
     if (wprog) {
       wprog.style.display = 'inline-block';
       wprog.textContent = '英 ' + en + '/' + need + ' · 中 ' + cn + '/' + need;
@@ -1736,6 +1745,11 @@
     document.getElementById('review-card-tip').textContent = dir === 'en' ? '点击卡片看释义' : '点击卡片看单词';
     document.getElementById('review-card').classList.toggle('rev', dir === 'cn');
     document.getElementById('review-speak').style.display = dir === 'en' ? '' : 'none';
+    var backPhon = document.getElementById('review-card-back-phonetic');
+    var backPhonText = dir === 'cn' ? (w.phonetic || '') : '';
+    backPhon.textContent = backPhonText;
+    backPhon.style.display = backPhonText ? '' : 'none';
+    document.getElementById('review-speak-back').style.display = dir === 'cn' ? '' : 'none';
     snapCardUnflip(inner, actions);
   }
 
@@ -2113,7 +2127,7 @@
     inner.style.transition = '';
   }
 
-  function bindCard(cardId, innerId, actionsId, knowId, dontId, speakId, answerFn) {
+  function bindCard(cardId, innerId, actionsId, knowId, dontId, speakId, speakBackId, answerFn) {
     document.getElementById(cardId).addEventListener('click', function () {
       var inner = document.getElementById(innerId);
       var actions = document.getElementById(actionsId);
@@ -2122,7 +2136,8 @@
     });
     document.getElementById(knowId).addEventListener('click', function () { answerFn(true); });
     document.getElementById(dontId).addEventListener('click', function () { answerFn(false); });
-    document.getElementById(speakId).addEventListener('click', function (e) {
+
+    function speakWord(e) {
       e.stopPropagation(); // 阻止冒泡，避免点击喇叭时触发翻面
       var w = null;
       if (answerFn === learnAnswer) {
@@ -2131,13 +2146,15 @@
         w = findWord(reviewQueue[reviewIndex]);
       }
       if (w) speak(w.word);
-    });
+    }
+    document.getElementById(speakId).addEventListener('click', speakWord);
+    document.getElementById(speakBackId).addEventListener('click', speakWord);
   }
 
   bindCard('learn-card', 'learn-card-inner', 'learn-actions',
-           'learn-know', 'learn-dont', 'learn-speak', learnAnswer);
+           'learn-know', 'learn-dont', 'learn-speak', 'learn-speak-back', learnAnswer);
   bindCard('review-card', 'review-card-inner', 'review-actions',
-           'review-know', 'review-dont', 'review-speak', reviewAnswer);
+           'review-know', 'review-dont', 'review-speak', 'review-speak-back', reviewAnswer);
 
   // ============ 视图切换 ============
   function switchView(name) {
