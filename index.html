@@ -1577,8 +1577,7 @@
       wprog.style.display = 'block';
       wprog.textContent = '英 ' + en + '/' + need + ' · 中 ' + cn + '/' + need;
     }
-    inner.classList.remove('flipped');
-    actions.classList.remove('show');
+    snapCardUnflip(inner, actions);
   }
 
   function learnAnswer(know) {
@@ -1671,8 +1670,7 @@
     document.getElementById('review-card-meaning').textContent = dir === 'en' ? w.meaning : w.word;
     document.getElementById('review-card-phonetic').textContent = dir === 'en' ? (w.phonetic || '') : '';
     document.getElementById('review-card-tip').textContent = dir === 'en' ? '点击卡片看释义' : '点击卡片看单词';
-    inner.classList.remove('flipped');
-    actions.classList.remove('show');
+    snapCardUnflip(inner, actions);
   }
 
   function reviewAnswer(know) {
@@ -2041,6 +2039,14 @@
   });
 
   // ============ 卡片翻转 / 按钮 / 发音 ============
+  function snapCardUnflip(inner, actions) {
+    inner.style.transition = 'none';
+    inner.classList.remove('flipped');
+    actions.classList.remove('show');
+    void inner.offsetWidth; // 强制重排，让无动画复位立即生效，避免翻回时露出新词
+    inner.style.transition = '';
+  }
+
   function bindCard(cardId, innerId, actionsId, knowId, dontId, speakId, answerFn) {
     document.getElementById(cardId).addEventListener('click', function () {
       var inner = document.getElementById(innerId);
