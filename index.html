@@ -479,6 +479,9 @@
       <label for="daily-goal-input">每日新词数量</label>
       <input type="number" id="daily-goal-input" min="1" max="500" value="20">
       <span>个</span>
+      <label for="mastery-input" style="margin-left:14px;">每方向答对</label>
+      <input type="number" id="mastery-input" min="1" max="10" value="3">
+      <span>次</span>
     </div>
     <div class="stat-chart" id="stat-chart"></div>
     <div id="learn-main" class="study-body">
@@ -1377,7 +1380,7 @@
   function defaultData() {
     return {
       words: [],
-      settings: { dailyGoal: 20, bookFilter: 'all', wordFilter: 'all' },
+      settings: { dailyGoal: 20, masteryCount: 3, bookFilter: 'all', wordFilter: 'all' },
       learn: { date: '', goal: 0, queue: [] },
       activity: {},
       deleted: []
@@ -1404,6 +1407,7 @@
     }
     if (typeof data.settings.bookFilter !== 'string') data.settings.bookFilter = 'all';
     if (typeof data.settings.wordFilter !== 'string') data.settings.wordFilter = 'all';
+    if (typeof data.settings.masteryCount !== 'number' || data.settings.masteryCount < 1) data.settings.masteryCount = 3;
     if (!data.learn) {
       data.learn = { date: '', goal: 0, queue: [] };
     }
@@ -1504,6 +1508,7 @@
     document.getElementById('learn-progress').textContent =
       '今日新词 已学 ' + p.done + ' / 目标 ' + p.goal;
     document.getElementById('daily-goal-input').value = appData.settings.dailyGoal;
+    document.getElementById('mastery-input').value = appData.settings.masteryCount;
 
     var empty = document.getElementById('learn-empty');
     var main = document.getElementById('learn-main');
@@ -1536,10 +1541,11 @@
     appData.learn.current = id;
 
     // 随机方向：两个方向都缺时随机，某一方向达标后补另一方向
+    var need = appData.settings.masteryCount || 3;
     var en = w._learnEn || 0, cn = w._learnCn || 0;
     var dir;
-    if (en < 3 && cn < 3) dir = Math.random() < 0.5 ? 'en' : 'cn';
-    else if (en < 3) dir = 'en';
+    if (en < need && cn < need) dir = Math.random() < 0.5 ? 'en' : 'cn';
+    else if (en < need) dir = 'en';
     else dir = 'cn';
     appData.learn.currentDir = dir;
 
@@ -1559,7 +1565,7 @@
     }
     if (wprog) {
       wprog.style.display = 'block';
-      wprog.textContent = '英 ' + en + '/3 · 中 ' + cn + '/3';
+      wprog.textContent = '英 ' + en + '/' + need + ' · 中 ' + cn + '/' + need;
     }
     inner.classList.remove('flipped');
     actions.classList.remove('show');
@@ -1582,8 +1588,9 @@
       w.knowCount = (w.knowCount || 0) + 1;
       if (dir === 'en') w._learnEn = (w._learnEn || 0) + 1;
       else w._learnCn = (w._learnCn || 0) + 1;
-      if ((w._learnEn || 0) >= 3 && (w._learnCn || 0) >= 3) {
-        // 英 3 次 + 中 3 次都答对 → 学会，进入复习周期
+      var need = appData.settings.masteryCount || 3;
+      if ((w._learnEn || 0) >= need && (w._learnCn || 0) >= need) {
+        // 英/中各答对 N 次 → 学会，进入复习周期
         w.stage = 1;
         w.nextReview = addDays(startOfToday(), 1);
         if (!w.learnedDate) w.learnedDate = todayStr();
@@ -2011,6 +2018,17 @@
     appData.settings.dailyGoal = v;
     saveData(appData);
     resetLearnQueue(); // 立即生效
+    renderLearn();
+  });
+
+  // ============ 每方向答对次数设置 ============
+  document.getElementById('mastery-input').addEventListener('change', function () {
+    var v = parseInt(this.value, 10);
+    if (!v || v < 1) v = 1;
+    if (v > 10) v = 10;
+    this.value = v;
+    appData.settings.masteryCount = v;
+    saveData(appData);
     renderLearn();
   });
 
