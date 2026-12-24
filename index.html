@@ -1528,25 +1528,27 @@
       return;
     }
 
-    // 随机挑一个还没掌握的词
-    var idx = Math.floor(Math.random() * appData.learn.queue.length);
-    var id = appData.learn.queue[idx];
-    var w = findWord(id);
-    if (!w) {
-      appData.learn.queue.splice(idx, 1);
-      saveData(appData);
-      renderLearn();
-      return;
-    }
-    appData.learn.current = id;
-
-    // 随机方向：两个方向都缺时随机，某一方向达标后补另一方向
     var need = appData.settings.masteryCount || 3;
+
+    // 优先继续学当前词（还在队列且未掌握时），否则随机挑下一个
+    var id = appData.learn.current;
+    var w = (id && appData.learn.queue.indexOf(id) !== -1) ? findWord(id) : null;
+    if (!w || (w._learnEn || 0) >= need && (w._learnCn || 0) >= need) {
+      var idx = Math.floor(Math.random() * appData.learn.queue.length);
+      id = appData.learn.queue[idx];
+      w = findWord(id);
+      if (!w) {
+        appData.learn.queue.splice(idx, 1);
+        saveData(appData);
+        renderLearn();
+        return;
+      }
+      appData.learn.current = id;
+    }
+
+    // 方向固定交替：先英文认中文，答对后再中文认英文，如此往复
     var en = w._learnEn || 0, cn = w._learnCn || 0;
-    var dir;
-    if (en < need && cn < need) dir = Math.random() < 0.5 ? 'en' : 'cn';
-    else if (en < need) dir = 'en';
-    else dir = 'cn';
+    var dir = en <= cn ? 'en' : 'cn';
     appData.learn.currentDir = dir;
 
     main.style.display = 'flex';
@@ -1597,13 +1599,13 @@
         delete w._learnEn;
         delete w._learnCn;
         appData.learn.queue = appData.learn.queue.filter(function (qid) { return qid !== id; });
+        appData.learn.current = null; // 学会后换下一个词
       }
     } else {
-      // 答错：该方向重新计数
+      // 答错：该方向重新计数，同一个词继续
       if (dir === 'en') w._learnEn = 0;
       else w._learnCn = 0;
     }
-    appData.learn.current = null;
     recordActivity();
     saveData(appData);
     renderLearn();
