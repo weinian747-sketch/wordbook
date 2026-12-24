@@ -1401,6 +1401,8 @@
         var existing = byWord[lw];
         if (existing) {
           if (existing.book.indexOf(book.key) < 0) existing.book.push(book.key);
+          if (!existing.meaning) existing.meaning = e.meaning || '';
+          if (!existing.phonetic) existing.phonetic = e.phonetic || '';
         } else {
           var w = {
             id: makeId(),
@@ -1526,9 +1528,36 @@
     return data;
   }
 
+  var _builtinSetCache = null;
+  function builtinSet() {
+    if (_builtinSetCache) return _builtinSetCache;
+    _builtinSetCache = {};
+    BOOK_DEFS.forEach(function (book) {
+      book.words.forEach(function (e) {
+        var w = (e.word || '').trim().toLowerCase();
+        if (w) _builtinSetCache[w] = true;
+      });
+    });
+    return _builtinSetCache;
+  }
+  // 存盘时精简：内置词不存释义/音标（loadData 时从词库补回），减小体积、避免超出浏览器存储上限
+  function compactForSave(data) {
+    var bs = builtinSet();
+    var words = [];
+    for (var i = 0; i < data.words.length; i++) {
+      var w = data.words[i];
+      if (!bs[w.word.toLowerCase()]) { words.push(w); continue; }
+      words.push({
+        id: w.id, word: w.word, meaning: '', phonetic: '',
+        book: w.book, stage: w.stage, knowCount: w.knowCount,
+        lastReviewDate: w.lastReviewDate, nextReview: w.nextReview, learnedDate: w.learnedDate
+      });
+    }
+    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted };
+  }
   function saveData(data) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compactForSave(data)));
     } catch (e) {
       // 写入失败静默处理
     }
