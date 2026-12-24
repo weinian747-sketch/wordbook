@@ -190,6 +190,34 @@
     outline: none;
     border-color: var(--primary);
   }
+  .toggle-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .toggle-btn.on {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .nav-badge {
+    display: inline-block;
+    min-width: 18px;
+    height: 18px;
+    line-height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 12px;
+    text-align: center;
+    margin-left: 2px;
+    vertical-align: top;
+  }
 
   /* 进度 + 喇叭 行 */
   .study-top {
@@ -446,7 +474,7 @@
     </div>
     <nav class="top-tabs">
       <button data-view="study" class="active">学习</button>
-      <button data-view="review">复习</button>
+      <button data-view="review">复习 <span class="nav-badge" id="review-badge" style="display:none;"></span></button>
     </nav>
   </header>
 
@@ -457,6 +485,7 @@
       <label for="daily-goal-input">每日新词数量</label>
       <input type="number" id="daily-goal-input" min="1" max="500" value="20">
       <span>个</span>
+      <button id="reverse-toggle" class="toggle-btn">反向模式：关</button>
     </div>
     <div class="stat-chart" id="stat-chart"></div>
     <div id="learn-main" class="study-body">
@@ -470,7 +499,7 @@
             <div class="book-tags" id="learn-book-tags"></div>
             <div class="card-word" id="learn-card-word">—</div>
             <div class="card-phonetic" id="learn-card-phonetic"></div>
-            <div class="card-tip">点击卡片看释义</div>
+            <div class="card-tip" id="learn-card-tip">点击卡片看释义</div>
           </div>
           <div class="card-face card-back">
             <div class="card-meaning" id="learn-card-meaning">—</div>
@@ -499,7 +528,7 @@
             <div class="book-tags" id="review-book-tags"></div>
             <div class="card-word" id="review-card-word">—</div>
             <div class="card-phonetic" id="review-card-phonetic"></div>
-            <div class="card-tip">点击卡片看释义</div>
+            <div class="card-tip" id="review-card-tip">点击卡片看释义</div>
           </div>
           <div class="card-face card-back">
             <div class="card-meaning" id="review-card-meaning">—</div>
@@ -1354,7 +1383,7 @@
   function defaultData() {
     return {
       words: [],
-      settings: { dailyGoal: 20, bookFilter: 'all', wordFilter: 'all' },
+      settings: { dailyGoal: 20, bookFilter: 'all', wordFilter: 'all', reverseMode: false },
       learn: { date: '', goal: 0, queue: [] },
       activity: {},
       deleted: []
@@ -1381,6 +1410,7 @@
     }
     if (typeof data.settings.bookFilter !== 'string') data.settings.bookFilter = 'all';
     if (typeof data.settings.wordFilter !== 'string') data.settings.wordFilter = 'all';
+    if (typeof data.settings.reverseMode !== 'boolean') data.settings.reverseMode = false;
     if (!data.learn) {
       data.learn = { date: '', goal: 0, queue: [] };
     }
@@ -1507,9 +1537,11 @@
     main.style.display = 'flex';
     empty.style.display = 'none';
     document.getElementById('learn-book-tags').innerHTML = bookTagsHtml(w.book);
-    document.getElementById('learn-card-word').textContent = w.word;
-    document.getElementById('learn-card-meaning').textContent = w.meaning;
-    document.getElementById('learn-card-phonetic').textContent = w.phonetic || '';
+    var rev = !!appData.settings.reverseMode;
+    document.getElementById('learn-card-word').textContent = rev ? w.meaning : w.word;
+    document.getElementById('learn-card-meaning').textContent = rev ? w.word : w.meaning;
+    document.getElementById('learn-card-phonetic').textContent = rev ? '' : (w.phonetic || '');
+    document.getElementById('learn-card-tip').textContent = rev ? '点击卡片看单词' : '点击卡片看释义';
     inner.classList.remove('flipped');
     actions.classList.remove('show');
   }
@@ -1589,9 +1621,11 @@
     main.style.display = 'flex';
     empty.style.display = 'none';
     document.getElementById('review-book-tags').innerHTML = bookTagsHtml(w.book);
-    document.getElementById('review-card-word').textContent = w.word;
-    document.getElementById('review-card-meaning').textContent = w.meaning;
-    document.getElementById('review-card-phonetic').textContent = w.phonetic || '';
+    var rev = !!appData.settings.reverseMode;
+    document.getElementById('review-card-word').textContent = rev ? w.meaning : w.word;
+    document.getElementById('review-card-meaning').textContent = rev ? w.word : w.meaning;
+    document.getElementById('review-card-phonetic').textContent = rev ? '' : (w.phonetic || '');
+    document.getElementById('review-card-tip').textContent = rev ? '点击卡片看单词' : '点击卡片看释义';
     inner.classList.remove('flipped');
     actions.classList.remove('show');
   }
@@ -1638,12 +1672,24 @@
     return { totalKnow: totalKnow, streak: streak };
   }
 
+  function updateReviewBadge() {
+    var el = document.getElementById('review-badge');
+    if (!el) return;
+    var now = Date.now();
+    var due = appData.words.filter(function (w) {
+      return w.stage > 0 && w.nextReview <= now && wordInFilter(w);
+    }).length;
+    el.textContent = due;
+    el.style.display = due > 0 ? 'inline-block' : 'none';
+  }
+
   function renderStats() {
     var s = calcOverallStats();
     document.getElementById('mini-stats').innerHTML =
       '累计 <b>' + s.totalKnow + '</b> · 连续 <b>' + s.streak + '</b> 天';
     renderChart();
     renderBookStats();
+    updateReviewBadge();
   }
 
   function renderChart() {
@@ -1938,6 +1984,23 @@
     renderLearn();
   });
 
+  // ============ 反向模式（中文→英文） ============
+  function renderReverseToggle() {
+    var btn = document.getElementById('reverse-toggle');
+    if (!btn) return;
+    var on = !!appData.settings.reverseMode;
+    btn.textContent = on ? '反向模式：开' : '反向模式：关';
+    btn.classList.toggle('on', on);
+  }
+
+  document.getElementById('reverse-toggle').addEventListener('click', function () {
+    appData.settings.reverseMode = !appData.settings.reverseMode;
+    saveData(appData);
+    renderReverseToggle();
+    renderLearn();
+    renderReview();
+  });
+
   // ============ 卡片翻转 / 按钮 / 发音 ============
   function bindCard(cardId, innerId, actionsId, knowId, dontId, speakId, answerFn) {
     document.getElementById(cardId).addEventListener('click', function () {
@@ -2012,6 +2075,7 @@
       buildReviewQueue();
       renderLearn();
       renderReview();
+      updateReviewBadge();
     });
   });
 
@@ -2033,6 +2097,7 @@
   renderLearn();
   renderWordList();
   renderStats();
+  renderReverseToggle();
   switchView('study');
 </script>
 </body>
