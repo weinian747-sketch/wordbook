@@ -1433,6 +1433,14 @@
   }
 
   // ============ 学习页：只出新词 ============
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
   function ensureLearnQueue() {
     var today = todayStr();
     if (appData.learn.date === today) {
@@ -1453,6 +1461,7 @@
     var goal = appData.settings.dailyGoal;
     var remaining = Math.max(0, goal - learned);
     var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
+    shuffle(newWords);
     var pick = newWords.slice(0, remaining).map(function (w) { return w.id; });
     appData.learn.date = today;
     appData.learn.goal = learned + pick.length;
