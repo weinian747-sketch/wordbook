@@ -497,6 +497,36 @@
   #import-result { margin-top: 12px; font-size: 15px; min-height: 22px; }
   #import-result.ok { color: #16a34a; }
   #import-result.err { color: #dc2626; }
+  .backup-section {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .backup-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  #backup-text {
+    width: 100%;
+    min-height: 120px;
+    margin-top: 12px;
+    padding: 12px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    resize: vertical;
+    font-family: ui-monospace, "Courier New", monospace;
+    line-height: 1.5;
+    word-break: break-all;
+  }
+  #backup-text:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+  #backup-result { margin-top: 12px; font-size: 15px; min-height: 22px; }
+  #backup-result.ok { color: #16a34a; }
+  #backup-result.err { color: #dc2626; }
 
   /* 移动端适配 */
   @media (max-width: 480px) {
@@ -643,6 +673,15 @@
     <textarea id="import-text" placeholder="在这里粘贴单词列表…"></textarea>
     <button id="import-btn" class="btn">导入</button>
     <div id="import-result"></div>
+
+    <div class="backup-section">
+      <h3 class="backup-title">数据备份（防丢失）</h3>
+      <p class="import-hint">学习进度只存在当前手机浏览器里，部分浏览器退出后会清空。建议定期点「导出我的数据」，把内容复制到备忘录保存；丢失时粘贴回来点「恢复数据」。</p>
+      <button id="export-btn" class="btn">导出我的数据</button>
+      <textarea id="backup-text" placeholder="点「导出我的数据」后内容会出现在这里；恢复时把之前保存的内容粘贴到这里…"></textarea>
+      <button id="import-backup-btn" class="btn">恢复数据</button>
+      <div id="backup-result"></div>
+    </div>
   </main>
 
   <nav class="tabs">
@@ -2093,6 +2132,32 @@
       resetLearnQueue();
     }
     renderLearn();
+  });
+
+  // ============ 数据备份：导出 / 恢复 ============
+  document.getElementById('export-btn').addEventListener('click', function () {
+    document.getElementById('backup-text').value = JSON.stringify(appData);
+    var result = document.getElementById('backup-result');
+    result.textContent = '已导出，请全选复制上面的内容保存';
+    result.className = 'ok';
+  });
+  document.getElementById('import-backup-btn').addEventListener('click', function () {
+    var txt = document.getElementById('backup-text').value.trim();
+    var result = document.getElementById('backup-result');
+    if (!txt) {
+      result.textContent = '请先粘贴要恢复的数据';
+      result.className = 'err';
+      return;
+    }
+    try {
+      var d = JSON.parse(txt);
+      if (!d || !Array.isArray(d.words)) throw new Error('bad');
+      localStorage.setItem(STORAGE_KEY, txt);
+      location.reload();
+    } catch (e) {
+      result.textContent = '恢复失败：数据格式不正确';
+      result.className = 'err';
+    }
   });
 
   // ============ 每日新词数量设置 ============
