@@ -241,11 +241,11 @@
     font-size: 15px;
   }
   .speak-btn {
-    font-size: 26px;
+    font-size: 22px;
     border: none;
     background: none;
     cursor: pointer;
-    padding: 4px 8px;
+    padding: 2px 8px;
     line-height: 1;
   }
 
@@ -484,7 +484,7 @@
     .card-word { font-size: 34px; }
     .card-meaning { font-size: 16px; }
     .act { font-size: 16px; padding: 14px; }
-    .speak-btn { font-size: 24px; }
+    .speak-btn { font-size: 20px; }
   }
 
   /* 矮屏：隐藏折线图，把空间留给卡片和按钮 */
@@ -531,13 +531,13 @@
     <div id="learn-main" class="study-body">
       <div class="study-top">
         <span class="progress" id="learn-progress">—</span>
-        <button class="speak-btn" id="learn-speak" title="朗读">🔊</button>
       </div>
       <div class="card" id="learn-card">
         <div class="card-inner" id="learn-card-inner">
           <div class="card-face card-front">
             <div class="card-word" id="learn-card-word">—</div>
             <div class="card-phonetic" id="learn-card-phonetic"></div>
+            <button class="speak-btn" id="learn-speak" title="朗读">🔊</button>
             <div class="card-tip" id="learn-card-tip">点击卡片看释义</div>
           </div>
           <div class="card-face card-back">
@@ -560,13 +560,13 @@
     <div id="review-main" class="study-body">
       <div class="study-top">
         <span class="progress" id="review-progress">—</span>
-        <button class="speak-btn" id="review-speak" title="朗读">🔊</button>
       </div>
       <div class="card" id="review-card">
         <div class="card-inner" id="review-card-inner">
           <div class="card-face card-front">
             <div class="card-word" id="review-card-word">—</div>
             <div class="card-phonetic" id="review-card-phonetic"></div>
+            <button class="speak-btn" id="review-speak" title="朗读">🔊</button>
             <div class="card-tip" id="review-card-tip">点击卡片看释义</div>
           </div>
           <div class="card-face card-back">
@@ -1614,6 +1614,7 @@
       document.getElementById('learn-card-phonetic').textContent = '';
       document.getElementById('learn-card-tip').textContent = '点击卡片看单词';
     }
+    document.getElementById('learn-speak').style.display = dir === 'en' ? '' : 'none';
     if (wprog) {
       wprog.style.display = 'inline-block';
       wprog.textContent = '英 ' + en + '/' + need + ' · 中 ' + cn + '/' + need;
@@ -1710,6 +1711,7 @@
     document.getElementById('review-card-meaning').textContent = dir === 'en' ? w.meaning : w.word;
     document.getElementById('review-card-phonetic').textContent = dir === 'en' ? (w.phonetic || '') : '';
     document.getElementById('review-card-tip').textContent = dir === 'en' ? '点击卡片看释义' : '点击卡片看单词';
+    document.getElementById('review-speak').style.display = dir === 'en' ? '' : 'none';
     snapCardUnflip(inner, actions);
   }
 
@@ -2096,7 +2098,8 @@
     });
     document.getElementById(knowId).addEventListener('click', function () { answerFn(true); });
     document.getElementById(dontId).addEventListener('click', function () { answerFn(false); });
-    document.getElementById(speakId).addEventListener('click', function () {
+    document.getElementById(speakId).addEventListener('click', function (e) {
+      e.stopPropagation(); // 阻止冒泡，避免点击喇叭时触发翻面
       var w = null;
       if (answerFn === learnAnswer) {
         w = findWord(appData.learn.current);
