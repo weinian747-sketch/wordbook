@@ -1530,26 +1530,34 @@
 
     var need = appData.settings.masteryCount || 3;
 
-    // 优先继续学当前词（还在队列且未掌握时），否则随机挑下一个
-    var id = appData.learn.current;
-    var w = (id && appData.learn.queue.indexOf(id) !== -1) ? findWord(id) : null;
-    if (!w || (w._learnEn || 0) >= need && (w._learnCn || 0) >= need) {
-      var idx = Math.floor(Math.random() * appData.learn.queue.length);
-      id = appData.learn.queue[idx];
-      w = findWord(id);
-      if (!w) {
-        appData.learn.queue.splice(idx, 1);
-        saveData(appData);
-        renderLearn();
-        return;
-      }
-      appData.learn.current = id;
+    // 阶段推进：先把所有词都过一遍英文，再全过一遍中文，如此交替
+    var minEn = Infinity, minCn = Infinity, qi, qw;
+    for (qi = 0; qi < appData.learn.queue.length; qi++) {
+      qw = findWord(appData.learn.queue[qi]);
+      if (!qw) continue;
+      if ((qw._learnEn || 0) < minEn) minEn = qw._learnEn || 0;
+      if ((qw._learnCn || 0) < minCn) minCn = qw._learnCn || 0;
     }
+    var dir = minEn <= minCn ? 'en' : 'cn';
 
-    // 方向固定交替：先英文认中文，答对后再中文认英文，如此往复
-    var en = w._learnEn || 0, cn = w._learnCn || 0;
-    var dir = en <= cn ? 'en' : 'cn';
+    // 从还没过当前方向的词里随机挑一个
+    var cand = [];
+    for (qi = 0; qi < appData.learn.queue.length; qi++) {
+      qw = findWord(appData.learn.queue[qi]);
+      if (!qw) continue;
+      var qc = dir === 'en' ? (qw._learnEn || 0) : (qw._learnCn || 0);
+      if (qc === (dir === 'en' ? minEn : minCn)) cand.push(qw);
+    }
+    var w = cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
+    if (!w) {
+      appData.learn.queue = appData.learn.queue.filter(function (qid) { return !!findWord(qid); });
+      saveData(appData);
+      renderLearn();
+      return;
+    }
+    appData.learn.current = w.id;
     appData.learn.currentDir = dir;
+    var en = w._learnEn || 0, cn = w._learnCn || 0;
 
     main.style.display = 'flex';
     empty.style.display = 'none';
@@ -1602,9 +1610,7 @@
         appData.learn.current = null; // 学会后换下一个词
       }
     } else {
-      // 答错：该方向重新计数，同一个词继续
-      if (dir === 'en') w._learnEn = 0;
-      else w._learnCn = 0;
+      // 答错：不计入，该词留在当前阶段再次出现，直到答对
     }
     recordActivity();
     saveData(appData);
