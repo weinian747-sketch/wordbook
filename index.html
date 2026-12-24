@@ -190,20 +190,6 @@
     outline: none;
     border-color: var(--primary);
   }
-  .toggle-btn {
-    border: 1px solid var(--border);
-    background: #fff;
-    color: var(--muted);
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 14px;
-    cursor: pointer;
-  }
-  .toggle-btn.on {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
-  }
   .nav-badge {
     display: inline-block;
     min-width: 18px;
@@ -237,6 +223,14 @@
     cursor: pointer;
     padding: 4px 8px;
     line-height: 1;
+  }
+
+  /* 单词掌握进度 */
+  .word-progress {
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+    margin-top: 10px;
   }
 
   /* 卡片 */
@@ -485,7 +479,6 @@
       <label for="daily-goal-input">每日新词数量</label>
       <input type="number" id="daily-goal-input" min="1" max="500" value="20">
       <span>个</span>
-      <button id="reverse-toggle" class="toggle-btn">反向模式：关</button>
     </div>
     <div class="stat-chart" id="stat-chart"></div>
     <div id="learn-main" class="study-body">
@@ -506,6 +499,7 @@
           </div>
         </div>
       </div>
+      <div class="word-progress" id="learn-word-progress" style="display:none;"></div>
       <div class="actions" id="learn-actions">
         <button class="act know" id="learn-know">认识</button>
         <button class="act dont" id="learn-dont">不认识</button>
@@ -1383,7 +1377,7 @@
   function defaultData() {
     return {
       words: [],
-      settings: { dailyGoal: 20, bookFilter: 'all', wordFilter: 'all', reverseMode: false },
+      settings: { dailyGoal: 20, bookFilter: 'all', wordFilter: 'all' },
       learn: { date: '', goal: 0, queue: [] },
       activity: {},
       deleted: []
@@ -1410,7 +1404,6 @@
     }
     if (typeof data.settings.bookFilter !== 'string') data.settings.bookFilter = 'all';
     if (typeof data.settings.wordFilter !== 'string') data.settings.wordFilter = 'all';
-    if (typeof data.settings.reverseMode !== 'boolean') data.settings.reverseMode = false;
     if (!data.learn) {
       data.learn = { date: '', goal: 0, queue: [] };
     }
@@ -1490,6 +1483,7 @@
     });
     var goal = appData.settings.dailyGoal;
     var remaining = Math.max(0, goal - learned);
+    appData.words.forEach(function (w) { if (w.stage === 0) { delete w._learnEn; delete w._learnCn; } });
     var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
     shuffle(newWords);
     var pick = newWords.slice(0, remaining).map(function (w) { return w.id; });
@@ -1511,15 +1505,16 @@
       '今日新词 已学 ' + p.done + ' / 目标 ' + p.goal;
     document.getElementById('daily-goal-input').value = appData.settings.dailyGoal;
 
-    var id = appData.learn.queue[0];
     var empty = document.getElementById('learn-empty');
     var main = document.getElementById('learn-main');
     var inner = document.getElementById('learn-card-inner');
     var actions = document.getElementById('learn-actions');
+    var wprog = document.getElementById('learn-word-progress');
 
-    if (!id) {
+    if (appData.learn.queue.length === 0) {
       main.style.display = 'none';
       empty.style.display = 'block';
+      if (wprog) wprog.style.display = 'none';
       if (appData.learn.goal > 0) {
         empty.innerHTML = '今日新词已完成 🎉<br><span class="sub">去「复习」页看看有没有到期的词</span>';
       } else {
@@ -1527,46 +1522,81 @@
       }
       return;
     }
+
+    // 随机挑一个还没掌握的词
+    var idx = Math.floor(Math.random() * appData.learn.queue.length);
+    var id = appData.learn.queue[idx];
     var w = findWord(id);
     if (!w) {
-      appData.learn.queue.shift();
+      appData.learn.queue.splice(idx, 1);
       saveData(appData);
       renderLearn();
       return;
     }
+    appData.learn.current = id;
+
+    // 随机方向：两个方向都缺时随机，某一方向达标后补另一方向
+    var en = w._learnEn || 0, cn = w._learnCn || 0;
+    var dir;
+    if (en < 3 && cn < 3) dir = Math.random() < 0.5 ? 'en' : 'cn';
+    else if (en < 3) dir = 'en';
+    else dir = 'cn';
+    appData.learn.currentDir = dir;
+
     main.style.display = 'flex';
     empty.style.display = 'none';
     document.getElementById('learn-book-tags').innerHTML = bookTagsHtml(w.book);
-    var rev = !!appData.settings.reverseMode;
-    document.getElementById('learn-card-word').textContent = rev ? w.meaning : w.word;
-    document.getElementById('learn-card-meaning').textContent = rev ? w.word : w.meaning;
-    document.getElementById('learn-card-phonetic').textContent = rev ? '' : (w.phonetic || '');
-    document.getElementById('learn-card-tip').textContent = rev ? '点击卡片看单词' : '点击卡片看释义';
+    if (dir === 'en') {
+      document.getElementById('learn-card-word').textContent = w.word;
+      document.getElementById('learn-card-meaning').textContent = w.meaning;
+      document.getElementById('learn-card-phonetic').textContent = w.phonetic || '';
+      document.getElementById('learn-card-tip').textContent = '点击卡片看释义';
+    } else {
+      document.getElementById('learn-card-word').textContent = w.meaning;
+      document.getElementById('learn-card-meaning').textContent = w.word;
+      document.getElementById('learn-card-phonetic').textContent = '';
+      document.getElementById('learn-card-tip').textContent = '点击卡片看单词';
+    }
+    if (wprog) {
+      wprog.style.display = 'block';
+      wprog.textContent = '英 ' + en + '/3 · 中 ' + cn + '/3';
+    }
     inner.classList.remove('flipped');
     actions.classList.remove('show');
   }
 
   function learnAnswer(know) {
-    var id = appData.learn.queue[0];
+    var id = appData.learn.current;
     if (!id) return;
     var w = findWord(id);
     if (!w) {
-      appData.learn.queue.shift();
+      appData.learn.queue = appData.learn.queue.filter(function (qid) { return qid !== id; });
+      appData.learn.current = null;
       saveData(appData);
       renderLearn();
       return;
     }
+    var dir = appData.learn.currentDir;
+
     if (know) {
-      w.stage = Math.min(w.stage + 1, 5);
-      w.nextReview = addDays(startOfToday(), INTERVALS[w.stage]);
       w.knowCount = (w.knowCount || 0) + 1;
-      if (!w.learnedDate) w.learnedDate = todayStr();
-      appData.learn.queue.shift(); // 移除，学完
+      if (dir === 'en') w._learnEn = (w._learnEn || 0) + 1;
+      else w._learnCn = (w._learnCn || 0) + 1;
+      if ((w._learnEn || 0) >= 3 && (w._learnCn || 0) >= 3) {
+        // 英 3 次 + 中 3 次都答对 → 学会，进入复习周期
+        w.stage = 1;
+        w.nextReview = addDays(startOfToday(), 1);
+        if (!w.learnedDate) w.learnedDate = todayStr();
+        delete w._learnEn;
+        delete w._learnCn;
+        appData.learn.queue = appData.learn.queue.filter(function (qid) { return qid !== id; });
+      }
     } else {
-      w.stage = 1;
-      w.nextReview = addDays(startOfToday(), 1); // 明天从 1 天重新开始
-      appData.learn.queue.push(appData.learn.queue.shift()); // 移到队尾，当天再出现
+      // 答错：该方向重新计数
+      if (dir === 'en') w._learnEn = 0;
+      else w._learnCn = 0;
     }
+    appData.learn.current = null;
     recordActivity();
     saveData(appData);
     renderLearn();
@@ -1621,11 +1651,11 @@
     main.style.display = 'flex';
     empty.style.display = 'none';
     document.getElementById('review-book-tags').innerHTML = bookTagsHtml(w.book);
-    var rev = !!appData.settings.reverseMode;
-    document.getElementById('review-card-word').textContent = rev ? w.meaning : w.word;
-    document.getElementById('review-card-meaning').textContent = rev ? w.word : w.meaning;
-    document.getElementById('review-card-phonetic').textContent = rev ? '' : (w.phonetic || '');
-    document.getElementById('review-card-tip').textContent = rev ? '点击卡片看单词' : '点击卡片看释义';
+    var dir = Math.random() < 0.5 ? 'en' : 'cn';
+    document.getElementById('review-card-word').textContent = dir === 'en' ? w.word : w.meaning;
+    document.getElementById('review-card-meaning').textContent = dir === 'en' ? w.meaning : w.word;
+    document.getElementById('review-card-phonetic').textContent = dir === 'en' ? (w.phonetic || '') : '';
+    document.getElementById('review-card-tip').textContent = dir === 'en' ? '点击卡片看释义' : '点击卡片看单词';
     inner.classList.remove('flipped');
     actions.classList.remove('show');
   }
@@ -1984,23 +2014,6 @@
     renderLearn();
   });
 
-  // ============ 反向模式（中文→英文） ============
-  function renderReverseToggle() {
-    var btn = document.getElementById('reverse-toggle');
-    if (!btn) return;
-    var on = !!appData.settings.reverseMode;
-    btn.textContent = on ? '反向模式：开' : '反向模式：关';
-    btn.classList.toggle('on', on);
-  }
-
-  document.getElementById('reverse-toggle').addEventListener('click', function () {
-    appData.settings.reverseMode = !appData.settings.reverseMode;
-    saveData(appData);
-    renderReverseToggle();
-    renderLearn();
-    renderReview();
-  });
-
   // ============ 卡片翻转 / 按钮 / 发音 ============
   function bindCard(cardId, innerId, actionsId, knowId, dontId, speakId, answerFn) {
     document.getElementById(cardId).addEventListener('click', function () {
@@ -2014,7 +2027,7 @@
     document.getElementById(speakId).addEventListener('click', function () {
       var w = null;
       if (answerFn === learnAnswer) {
-        w = findWord(appData.learn.queue[0]);
+        w = findWord(appData.learn.current);
       } else {
         w = findWord(reviewQueue[reviewIndex]);
       }
@@ -2097,7 +2110,6 @@
   renderLearn();
   renderWordList();
   renderStats();
-  renderReverseToggle();
   switchView('study');
 </script>
 </body>
