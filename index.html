@@ -1615,6 +1615,19 @@
   }
 
   // 按「每日新词数量」重建今日任务（跨天自动清零、改设置立即生效）
+  var _freqCache = null;
+  function wordFreqMap() {
+    if (_freqCache) return _freqCache;
+    _freqCache = {};
+    if (typeof window.WORDLIST !== 'undefined') {
+      for (var i = 0; i < window.WORDLIST.length; i++) {
+        var e = window.WORDLIST[i];
+        _freqCache[(e.w || '').toLowerCase()] = e.f || 0;
+      }
+    }
+    return _freqCache;
+  }
+
   function resetLearnQueue() {
     var today = todayStr();
     var learned = 0; // 今天已认识的新词数
@@ -1625,7 +1638,13 @@
     var remaining = Math.max(0, goal - learned);
     appData.words.forEach(function (w) { if (w.stage === 0) { delete w._learnEn; delete w._learnCn; } });
     var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
-    shuffle(newWords);
+    // 高频词优先：按词频排名从小到大排序（越常用越靠前，未收录排最后）
+    var fm = wordFreqMap();
+    newWords.sort(function (a, b) {
+      var fa = fm[a.word.toLowerCase()] || 0;
+      var fb = fm[b.word.toLowerCase()] || 0;
+      return (fa > 0 ? fa : 999999) - (fb > 0 ? fb : 999999);
+    });
     var pick = newWords.slice(0, remaining).map(function (w) { return w.id; });
     appData.learn.date = today;
     appData.learn.goal = learned + pick.length;
