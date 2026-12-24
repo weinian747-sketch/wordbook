@@ -2134,13 +2134,37 @@
     renderLearn();
   });
 
-  // ============ 数据备份：导出 / 恢复 ============
+  // ============ 数据备份：导出 / 恢复（精简版，不存内置词释义） ============
+  function buildBuiltinMap() {
+    var m = {};
+    BOOK_DEFS.forEach(function (book) {
+      book.words.forEach(function (e) {
+        var w = (e.word || '').trim();
+        if (w && !m[w.toLowerCase()]) m[w.toLowerCase()] = { meaning: e.meaning || '', phonetic: e.phonetic || '' };
+      });
+    });
+    return m;
+  }
+
   document.getElementById('export-btn').addEventListener('click', function () {
-    document.getElementById('backup-text').value = JSON.stringify(appData);
+    var builtin = buildBuiltinMap();
+    var compact = { v: 1, words: [], settings: appData.settings, activity: appData.activity, deleted: appData.deleted };
+    appData.words.forEach(function (w) {
+      var lw = w.word.toLowerCase();
+      var isBuiltin = !!builtin[lw];
+      var hasProgress = (w.stage || 0) > 0 || (w.knowCount || 0) > 0 || !!w.learnedDate || (w.nextReview || 0) > 0;
+      if (isBuiltin && !hasProgress) return; // 内置且没学过：跳过，恢复时从词库重建
+      var o = { w: w.word, s: w.stage || 0, k: w.knowCount || 0, d: w.learnedDate || '', n: w.nextReview || 0, l: w.lastReviewDate || '' };
+      if (w.book && w.book.length && (w.book.length > 1 || w.book[0] !== 'cet4')) o.b = w.book;
+      if (!isBuiltin) { o.m = w.meaning || ''; o.p = w.phonetic || ''; }
+      compact.words.push(o);
+    });
+    document.getElementById('backup-text').value = JSON.stringify(compact);
     var result = document.getElementById('backup-result');
-    result.textContent = '已导出，请全选复制上面的内容保存';
+    result.textContent = '已导出（精简，含 ' + compact.words.length + ' 个词的进度），请全选复制保存';
     result.className = 'ok';
   });
+
   document.getElementById('import-backup-btn').addEventListener('click', function () {
     var txt = document.getElementById('backup-text').value.trim();
     var result = document.getElementById('backup-result');
@@ -2152,7 +2176,30 @@
     try {
       var d = JSON.parse(txt);
       if (!d || !Array.isArray(d.words)) throw new Error('bad');
-      localStorage.setItem(STORAGE_KEY, txt);
+      var builtin = buildBuiltinMap();
+      var words = (d.words || []).map(function (o) {
+        var b = builtin[(o.w || '').toLowerCase()];
+        return {
+          id: makeId(),
+          word: o.w || '',
+          meaning: b ? b.meaning : (o.m || ''),
+          phonetic: b ? b.phonetic : (o.p || ''),
+          book: (o.b && o.b.length) ? o.b : ['cet4'],
+          stage: o.s || 0,
+          knowCount: o.k || 0,
+          learnedDate: o.d || '',
+          nextReview: o.n || 0,
+          lastReviewDate: o.l || ''
+        };
+      });
+      var data = {
+        words: words,
+        settings: d.settings || { dailyGoal: 20 },
+        learn: { date: '', goal: 0, queue: [] },
+        activity: d.activity || {},
+        deleted: d.deleted || []
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       location.reload();
     } catch (e) {
       result.textContent = '恢复失败：数据格式不正确';
