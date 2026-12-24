@@ -78,6 +78,7 @@
     display: flex;
     border-top: 1px solid var(--border);
     background: #fff;
+    padding-bottom: env(safe-area-inset-bottom, 0);
   }
   nav.tabs button {
     flex: 1;
@@ -227,10 +228,15 @@
 
   /* 单词掌握进度 */
   .word-progress {
+    align-self: center;
     text-align: center;
     color: var(--muted);
-    font-size: 14px;
-    margin-top: 10px;
+    font-size: 13px;
+    margin-top: 14px;
+    padding: 4px 16px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 999px;
   }
 
   /* 卡片 */
@@ -288,11 +294,17 @@
   }
 
   .actions {
-    margin-top: 24px;
-    display: none;
-    gap: 16px;
+    margin-top: 20px;
+    display: flex;
+    gap: 14px;
+    opacity: 0.35;
+    pointer-events: none;
+    transition: opacity 0.3s;
   }
-  .actions.show { display: flex; }
+  .actions.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
   .act {
     flex: 1;
     padding: 16px;
@@ -1574,7 +1586,7 @@
       document.getElementById('learn-card-tip').textContent = '点击卡片看单词';
     }
     if (wprog) {
-      wprog.style.display = 'block';
+      wprog.style.display = 'inline-block';
       wprog.textContent = '英 ' + en + '/' + need + ' · 中 ' + cn + '/' + need;
     }
     snapCardUnflip(inner, actions);
