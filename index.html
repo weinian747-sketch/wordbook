@@ -248,6 +248,16 @@
     padding: 2px 8px;
     line-height: 1;
   }
+  .star-btn {
+    font-size: 24px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 2px 8px;
+    line-height: 1;
+    color: #c4c8d0;
+  }
+  .star-btn.on { color: #f59e0b; }
 
   /* 单词掌握进度 */
   .word-progress {
@@ -695,6 +705,7 @@
       </div>
       <div class="study-top">
         <span class="progress" id="learn-progress">—</span>
+        <button class="star-btn" id="learn-star" title="标记为易错">☆</button>
       </div>
       <div class="card" id="learn-card">
         <div class="card-inner" id="learn-card-inner">
@@ -809,9 +820,16 @@
     </div>
   </main>
 
+  <!-- 易错词 -->
+  <main id="view-hard" class="view">
+    <div id="hard-list"></div>
+    <div id="hard-empty" style="display:none;">还没有标记易错的词，学习时点 ☆ 标记</div>
+  </main>
+
   <nav class="tabs">
     <button data-view="words" class="active">词库</button>
     <button data-view="learned">已学</button>
+    <button data-view="hard">易错</button>
     <button data-view="import">导入</button>
   </nav>
 
@@ -1617,7 +1635,8 @@
       settings: { dailyGoal: 20, masteryCount: 3, practiceMode: 'flip', bookFilter: 'all', wordFilter: 'all' },
       learn: { date: '', goal: 0, queue: [] },
       activity: {},
-      deleted: []
+      deleted: [],
+      hardWords: []
     };
   }
 
@@ -1650,6 +1669,7 @@
       data.activity = {};
     }
     if (!Array.isArray(data.deleted)) data.deleted = [];
+    if (!Array.isArray(data.hardWords)) data.hardWords = [];
     saveData(data); // 写回规范化结果；写入失败会静默
     return data;
   }
@@ -1679,7 +1699,7 @@
         lastReviewDate: w.lastReviewDate, nextReview: w.nextReview, learnedDate: w.learnedDate
       });
     }
-    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted };
+    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted, hardWords: data.hardWords || [] };
   }
   function saveData(data) {
     try {
@@ -1806,6 +1826,7 @@
       return null;
     }
     appData.learn.current = id;
+    renderStar();
     return w;
   }
 
@@ -1934,6 +1955,7 @@
     }
     appData.learn.current = w.id;
     appData.learn.currentDir = dir;
+    renderStar();
     var en = w._learnEn || 0, cn = w._learnCn || 0;
 
     main.style.display = 'flex';
@@ -2441,7 +2463,7 @@
 
   document.getElementById('export-btn').addEventListener('click', function () {
     var builtin = buildBuiltinMap();
-    var compact = { v: 1, words: [], settings: appData.settings, activity: appData.activity, deleted: appData.deleted };
+    var compact = { v: 1, words: [], settings: appData.settings, activity: appData.activity, deleted: appData.deleted, hardWords: appData.hardWords };
     appData.words.forEach(function (w) {
       var lw = w.word.toLowerCase();
       var isBuiltin = !!builtin[lw];
@@ -2490,7 +2512,8 @@
         settings: d.settings || { dailyGoal: 20 },
         learn: { date: '', goal: 0, queue: [] },
         activity: d.activity || {},
-        deleted: d.deleted || []
+        deleted: d.deleted || [],
+        hardWords: d.hardWords || []
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       location.reload();
@@ -2628,6 +2651,62 @@
            'review-know', 'review-dont', 'review-speak', 'review-speak-back', reviewAnswer);
 
   // ============ 视图切换 ============
+  // ============ 易错词本 ============
+  function isHard(word) {
+    return appData.hardWords.indexOf(String(word).toLowerCase()) >= 0;
+  }
+  function toggleHard(word) {
+    var lw = String(word).toLowerCase();
+    var i = appData.hardWords.indexOf(lw);
+    if (i >= 0) appData.hardWords.splice(i, 1);
+    else appData.hardWords.push(lw);
+    saveData(appData);
+  }
+  function renderStar() {
+    var btn = document.getElementById('learn-star');
+    if (!btn) return;
+    var w = findWord(appData.learn.current);
+    var hard = w ? isHard(w.word) : false;
+    btn.textContent = hard ? '★' : '☆';
+    btn.classList.toggle('on', hard);
+  }
+  function renderHardWords() {
+    var list = document.getElementById('hard-list');
+    var empty = document.getElementById('hard-empty');
+    var hardWords = appData.words.filter(function (w) { return isHard(w.word); });
+    if (hardWords.length === 0) {
+      list.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    list.innerHTML = hardWords.map(function (w) {
+      return '<div class="word-item">' +
+        '<div class="word-item-main">' +
+          '<div class="word-item-head"><span class="word-item-word">' + esc(w.word) + '</span>' +
+          (w.phonetic ? '<span style="color:var(--muted);font-size:13px;">' + esc(w.phonetic) + '</span>' : '') +
+          '</div>' +
+          '<div class="word-item-meaning">' + esc(w.meaning).replace(/\n/g, '<br>') + '</div>' +
+        '</div>' +
+        '<button class="word-item-del" data-word="' + esc(w.word) + '">移除</button>' +
+      '</div>';
+    }).join('');
+    list.querySelectorAll('.word-item-del').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        toggleHard(this.dataset.word);
+        renderHardWords();
+      });
+    });
+  }
+
+  // 学习页标记易错按钮
+  document.getElementById('learn-star').addEventListener('click', function () {
+    var w = findWord(appData.learn.current);
+    if (!w) return;
+    toggleHard(w.word);
+    renderStar();
+  });
+
   function switchView(name) {
     // 顶部 tab 高亮
     document.querySelectorAll('nav.top-tabs button').forEach(function (b) {
@@ -2654,6 +2733,8 @@
       renderBookStats();
     } else if (name === 'learned') {
       renderLearned();
+    } else if (name === 'hard') {
+      renderHardWords();
     }
   }
 
