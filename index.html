@@ -22,6 +22,7 @@
     color: var(--text);
     -webkit-tap-highlight-color: transparent;
     height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -133,7 +134,8 @@
   #view-study.active, #view-review.active {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .study-body {
     flex: 1;
