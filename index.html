@@ -1209,10 +1209,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.25.14"></script>
+<script src="wordlist.js?v=2026.12.26.1"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.14';
+  var APP_VERSION = '2026.12.26.1';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -3820,6 +3820,15 @@
       var actions = document.getElementById(actionsId);
       var flipped = inner.classList.toggle('flipped');
       actions.classList.toggle('show', flipped);
+      if (flipped) {
+        // 中文卡片点开露出英文时，自动读一遍英文
+        var isLearn = answerFn === learnAnswer;
+        var dir = isLearn ? appData.learn.currentDir : reviewDir;
+        if (dir === 'cn') {
+          var w = isLearn ? findWord(appData.learn.current) : findWord(reviewQueue[reviewIndex]);
+          if (w) autoSpeak(w.word, true);
+        }
+      }
     });
     document.getElementById(knowId).addEventListener('click', function () { answerFn(true); });
     document.getElementById(dontId).addEventListener('click', function () { answerFn(false); });
