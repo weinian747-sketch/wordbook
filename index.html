@@ -1032,6 +1032,12 @@
       </div>
       <textarea id="backup-text" placeholder="点「导出我的数据」后内容会出现在这里；恢复时把之前保存的内容粘贴到这里…"></textarea>
       <button id="import-backup-btn" class="btn">恢复数据</button>
+      <div class="backup-actions">
+        <button id="restore-file-btn" class="btn">从备份文件恢复</button>
+      </div>
+      <input type="file" id="restore-file-input" accept=".json,.txt,application/json,text/plain" style="display:none;">
+      <p class="import-hint" id="data-safety-status" style="margin-top:14px;"></p>
+      <div id="snapshot-list"></div>
       <div id="backup-result"></div>
       <p class="app-version" id="app-version"></p>
     </div>
@@ -1071,10 +1077,10 @@
     <button data-view="mine">我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.3"></script>
+<script src="wordlist.js?v=2026.12.25.4"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.3';
+  var APP_VERSION = '2026.12.25.4';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -1883,6 +1889,8 @@
     };
   }
 
+  var bootLocalSavedAt = 0;
+  var bootLocalLearned = 0;
   // 读取数据：没有 / 损坏 / 非法结构 / 字段缺失 都兜底，并尝试从旧版本迁移
   function loadData() {
     initBookDefs();
@@ -1892,6 +1900,10 @@
       if (raw) data = JSON.parse(raw);
     } catch (e) {
       data = null;
+    }
+    if (data && Array.isArray(data.words)) {
+      bootLocalSavedAt = data._savedAt || 0;
+      bootLocalLearned = data.words.filter(function (w) { return w && w.stage > 0; }).length;
     }
     if (!data || !Array.isArray(data.words)) {
       data = defaultData();
@@ -1949,12 +1961,14 @@
       if (w._pract) compactWord._pract = w._pract;
       words.push(compactWord);
     }
-    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted, hardWords: data.hardWords || [] };
+    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted, hardWords: data.hardWords || [], _savedAt: data._savedAt || 0 };
   }
   var saveWarningShown = false;
   function saveData(data) {
+    data._savedAt = Date.now();
+    var compact = compactForSave(data);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(compactForSave(data)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
     } catch (e) {
       if (!saveWarningShown && document.body) {
         saveWarningShown = true;
@@ -1965,6 +1979,138 @@
         setTimeout(function () { warning.remove(); }, 8000);
       }
     }
+    scheduleMirrorSave(compact);
+  }
+
+  // ============ 数据保险：IndexedDB 镜像 + 每日恢复点 ============
+  // 主数据在 localStorage；这里再存一份镜像。主数据被浏览器清掉时，打开页面自动恢复。
+  var mirrorTimer = null;
+  var lastMirrorAt = 0;
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('no idb')); return; }
+      var req = indexedDB.open('wordbook_backup_db', 1);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv');
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function idbPut(key, value) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(value, key);
+        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.onerror = function () { db.close(); reject(tx.error); };
+      });
+    });
+  }
+  function idbGet(key) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var req = db.transaction('kv', 'readonly').objectStore('kv').get(key);
+        req.onsuccess = function () { db.close(); resolve(req.result || null); };
+        req.onerror = function () { db.close(); reject(req.error); };
+      });
+    });
+  }
+  function idbKeys() {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var req = db.transaction('kv', 'readonly').objectStore('kv').getAllKeys();
+        req.onsuccess = function () { db.close(); resolve(req.result || []); };
+        req.onerror = function () { db.close(); reject(req.error); };
+      });
+    });
+  }
+  function idbDelete(key) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').delete(key);
+        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.onerror = function () { db.close(); resolve(); };
+      });
+    });
+  }
+  function learnedOf(data) {
+    if (!data || !Array.isArray(data.words)) return 0;
+    return data.words.filter(function (w) { return w && w.stage > 0; }).length;
+  }
+  function scheduleMirrorSave(compact) {
+    if (!window.indexedDB) return;
+    if (mirrorTimer) clearTimeout(mirrorTimer);
+    mirrorTimer = setTimeout(function () {
+      var payload = { savedAt: compact._savedAt || Date.now(), learned: learnedOf(compact), data: compact };
+      idbPut('main', payload).then(function () {
+        lastMirrorAt = Date.now();
+        renderDataSafetyStatus();
+        var snapKey = 'snapshot_' + todayStr();
+        return idbGet(snapKey).then(function (existing) {
+          if (!existing && payload.learned > 0) return idbPut(snapKey, payload);
+        });
+      }).then(function () {
+        return idbKeys();
+      }).then(function (keys) {
+        var snaps = keys.filter(function (k) { return String(k).indexOf('snapshot_') === 0; }).sort();
+        var extra = snaps.slice(0, Math.max(0, snaps.length - 14));
+        return Promise.all(extra.map(function (k) { return idbDelete(k); }));
+      }).catch(function () {});
+    }, 600);
+  }
+  function checkMirrorRestore() {
+    if (!window.indexedDB) return;
+    idbGet('main').then(function (mirror) {
+      if (!mirror || !mirror.data) return;
+      var mirrorNewer = (mirror.savedAt || 0) > bootLocalSavedAt;
+      var localLost = bootLocalLearned === 0 && (mirror.learned || 0) > 0;
+      if ((localLost || mirrorNewer) && (mirror.learned || 0) >= bootLocalLearned) {
+        try {
+          if (sessionStorage.getItem('wordbook_mirror_restored')) return;
+          sessionStorage.setItem('wordbook_mirror_restored', '1');
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(mirror.data));
+          location.reload();
+        } catch (e) {}
+      }
+    }).catch(function () {});
+  }
+  function renderDataSafetyStatus() {
+    var el = document.getElementById('data-safety-status');
+    if (!el || typeof appData === 'undefined') return;
+    var learned = learnedOf(appData);
+    el.textContent = window.indexedDB
+      ? '数据保险：已学 ' + learned + ' 词，主数据和镜像双份保存，每天自动留一个恢复点。'
+      : '当前浏览器不支持镜像保存，请定期导出备份文件。';
+  }
+  function renderSnapshots() {
+    var box = document.getElementById('snapshot-list');
+    if (!box || !window.indexedDB) return;
+    idbKeys().then(function (keys) {
+      var snaps = keys.filter(function (k) { return String(k).indexOf('snapshot_') === 0; }).sort().reverse();
+      if (!snaps.length) { box.innerHTML = ''; return; }
+      return Promise.all(snaps.map(function (k) {
+        return idbGet(k).then(function (v) { return { key: k, value: v }; });
+      })).then(function (items) {
+        box.innerHTML = '<p class="import-hint" style="margin-top:10px;">自动恢复点（点恢复会覆盖当前进度）：</p>' +
+          items.map(function (it) {
+            var date = it.key.replace('snapshot_', '');
+            var learned = it.value ? (it.value.learned || 0) : 0;
+            return '<button class="menu-row" data-snapshot="' + esc(it.key) + '"><span>' + esc(date) + '</span><small>已学 ' + learned + ' 词 · 恢复</small></button>';
+          }).join('');
+        box.querySelectorAll('[data-snapshot]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            idbGet(btn.dataset.snapshot).then(function (snap) {
+              if (!snap || !snap.data) return;
+              if (!confirm('恢复到 ' + btn.dataset.snapshot.replace('snapshot_', '') + ' 的进度（已学 ' + (snap.learned || 0) + ' 词）？当前进度会被覆盖。')) return;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(snap.data));
+              location.reload();
+            });
+          });
+        });
+      });
+    }).catch(function () {});
   }
 
   // ============ 工具 ============
@@ -2924,6 +3070,8 @@
   }
 
   function renderBackupHint() {
+    renderDataSafetyStatus();
+    renderSnapshots();
     var el = document.getElementById('backup-hint');
     if (!el || typeof appData === 'undefined') return;
     var learned = appData.words.filter(function (w) { return w.stage > 0; }).length;
@@ -3028,6 +3176,26 @@
       result.textContent = '恢复失败：数据格式不正确';
       result.className = 'err';
     }
+  });
+
+  document.getElementById('restore-file-btn').addEventListener('click', function () {
+    document.getElementById('restore-file-input').click();
+  });
+  document.getElementById('restore-file-input').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      document.getElementById('backup-text').value = String(reader.result || '');
+      document.getElementById('import-backup-btn').click();
+    };
+    reader.onerror = function () {
+      var result = document.getElementById('backup-result');
+      result.textContent = '备份文件读取失败，请换一个文件试试';
+      result.className = 'err';
+    };
+    reader.readAsText(file);
+    this.value = '';
   });
 
   // ============ 每日新词数量设置 ============
@@ -3473,6 +3641,7 @@
   renderLearn();
   renderStats();
   renderBackupHint();
+  checkMirrorRestore();
   document.getElementById('app-version').textContent = '当前版本：' + APP_VERSION;
   checkForUpdate();
   if (navigator.storage && navigator.storage.persist) {
