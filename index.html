@@ -485,6 +485,23 @@
     line-height: 1.8;
   }
   .study-empty .sub { font-size: 14px; }
+  .more-row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 20px;
+  }
+  .more-btn {
+    padding: 12px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    border: 1px solid var(--primary);
+    background: #fff;
+    color: var(--primary);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .more-btn:active { background: #eff6ff; }
 
   /* 词库列表 */
   .word-item {
@@ -1798,6 +1815,26 @@
     saveData(appData);
   }
 
+  // 今日目标完成后加学更多词
+  function addMoreWords(n) {
+    var inQueue = {};
+    appData.learn.queue.forEach(function (id) { inQueue[id] = true; });
+    var newWords = appData.words.filter(function (w) {
+      return w.stage === 0 && wordInFilter(w) && !inQueue[w.id];
+    });
+    var fm = wordFreqMap();
+    newWords.sort(function (a, b) {
+      var fa = fm[a.word.toLowerCase()] || 0;
+      var fb = fm[b.word.toLowerCase()] || 0;
+      return (fa > 0 ? fa : 999999) - (fb > 0 ? fb : 999999);
+    });
+    var pick = newWords.slice(0, n);
+    pick.forEach(function (w) { appData.learn.queue.push(w.id); });
+    if (pick.length > 0) appData.learn.goal += pick.length;
+    saveData(appData);
+    renderLearn();
+  }
+
   function learnProgress() {
     var goal = appData.learn.goal;
     var done = goal - appData.learn.queue.length;
@@ -1914,7 +1951,11 @@
       empty.style.display = 'block';
       if (wprog) wprog.style.display = 'none';
       if (appData.learn.goal > 0) {
-        empty.innerHTML = '今日新词已完成 🎉<br><span class="sub">去「复习」页看看有没有到期的词</span>';
+        empty.innerHTML = '今日新词已完成 🎉<br><span class="sub">还想继续学吗？</span>' +
+          '<div class="more-row">' +
+            '<button class="more-btn" data-more="10">再学 10 个</button>' +
+            '<button class="more-btn" data-more="20">再学 20 个</button>' +
+          '</div>';
       } else {
         empty.innerHTML = '词库里没有新词了<br><span class="sub">去「导入」添加新词</span>';
       }
@@ -2705,6 +2746,14 @@
     if (!w) return;
     toggleHard(w.word);
     renderStar();
+  });
+
+  // 完成提示里的「再学 N 个」按钮
+  document.getElementById('learn-empty').addEventListener('click', function (e) {
+    var btn = e.target.closest('.more-btn');
+    if (!btn) return;
+    var n = parseInt(btn.dataset.more, 10);
+    if (n > 0) addMoreWords(n);
   });
 
   function switchView(name) {
