@@ -1121,10 +1121,10 @@
     <button data-view="mine">我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.8"></script>
+<script src="wordlist.js?v=2026.12.25.9"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.8';
+  var APP_VERSION = '2026.12.25.9';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2347,6 +2347,11 @@
   function ensureLearnQueue() {
     var today = todayStr();
     if (appData.learn.date === today) {
+      if (appData.settings.recommendVersion !== 2) {
+        // 推荐逻辑升级：今日未学的词换成新逻辑推送，已学和答对进度保留
+        resetLearnQueue();
+        return;
+      }
       // 沿用今日任务，清理已删除的词 id
       appData.learn.queue = appData.learn.queue.filter(function (id) { return !!findWord(id); });
       return;
@@ -2368,6 +2373,50 @@
     return _freqCache;
   }
 
+  // 新词推荐：不再从最基础的词开始。每天混合推送：
+  // 核心常用词（词频800-4500）约60% + 较常用词（300-799）约20% + 较难词（4501-9000）约20%
+  // 超基础词（词频<300，如 be/and/of）和生僻词（>9000）排到最后；自己导入的词优先。
+  function recommendTier(freq, isBuiltin) {
+    if (!freq) return isBuiltin ? 4 : 0; // 自己导入的词优先；内置无词频的生僻词排最后
+    if (freq >= 800 && freq <= 4500) return 1;
+    if (freq >= 300 && freq < 800) return 2;
+    if (freq > 4500 && freq <= 9000) return 3;
+    return 4;
+  }
+  function pickRecommendedWords(candidates, n) {
+    var fm = wordFreqMap();
+    var tiers = [[], [], [], [], []];
+    var bs = builtinSet();
+    candidates.forEach(function (w) {
+      tiers[recommendTier(fm[w.word.toLowerCase()] || 0, !!bs[w.word.toLowerCase()])].push(w);
+    });
+    tiers.forEach(function (list) {
+      list.sort(function (a, b) {
+        return (fm[a.word.toLowerCase()] || 0) - (fm[b.word.toLowerCase()] || 0);
+      });
+    });
+    var picked = [];
+    var used = {};
+    function take(tier, count) {
+      var list = tiers[tier];
+      for (var i = 0; i < list.length && count > 0 && picked.length < n; i++) {
+        if (used[list[i].id]) continue;
+        used[list[i].id] = true;
+        picked.push(list[i]);
+        count--;
+      }
+    }
+    take(0, n); // 导入词优先
+    if (picked.length < n) {
+      take(1, Math.round(n * 0.6));
+      take(2, Math.round(n * 0.2));
+      take(3, n - picked.length);
+      // 某层不够时依次补齐，最后才轮到超基础/生僻词
+      take(1, n); take(2, n); take(3, n); take(4, n);
+    }
+    return picked;
+  }
+
   function resetLearnQueue() {
     var today = todayStr();
     var learned = 0; // 今天已认识的新词数
@@ -2378,14 +2427,8 @@
     var remaining = Math.max(0, goal - learned);
     // 保留未学完单词的答对进度，改设置/跨天不重来
     var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
-    // 高频词优先：按词频排名从小到大排序（越常用越靠前，未收录排最后）
-    var fm = wordFreqMap();
-    newWords.sort(function (a, b) {
-      var fa = fm[a.word.toLowerCase()] || 0;
-      var fb = fm[b.word.toLowerCase()] || 0;
-      return (fa > 0 ? fa : 999999) - (fb > 0 ? fb : 999999);
-    });
-    var pick = newWords.slice(0, remaining).map(function (w) { return w.id; });
+    var pick = pickRecommendedWords(newWords, remaining).map(function (w) { return w.id; });
+    appData.settings.recommendVersion = 2;
     appData.learn.date = today;
     appData.learn.goal = learned + pick.length;
     appData.learn.queue = pick;
@@ -2399,13 +2442,7 @@
     var newWords = appData.words.filter(function (w) {
       return w.stage === 0 && wordInFilter(w) && !inQueue[w.id];
     });
-    var fm = wordFreqMap();
-    newWords.sort(function (a, b) {
-      var fa = fm[a.word.toLowerCase()] || 0;
-      var fb = fm[b.word.toLowerCase()] || 0;
-      return (fa > 0 ? fa : 999999) - (fb > 0 ? fb : 999999);
-    });
-    var pick = newWords.slice(0, n);
+    var pick = pickRecommendedWords(newWords, n);
     pick.forEach(function (w) { appData.learn.queue.push(w.id); });
     if (pick.length > 0) appData.learn.goal += pick.length;
     saveData(appData);
