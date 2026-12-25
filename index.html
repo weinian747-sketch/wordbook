@@ -58,10 +58,19 @@
     font-size: 28px;
     font-weight: 700;
     letter-spacing: 1px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .mini-stats {
     font-size: 13px;
     color: var(--muted);
+    white-space: nowrap;
+  }
+  @media (max-width: 430px) {
+    .title { font-size: 24px; }
+    .mini-stats { font-size: 12px; }
+    .focus-btn { padding: 6px 10px; font-size: 13px; }
+    .title-right { gap: 6px; }
   }
   .mini-stats b { color: var(--primary); font-size: 15px; }
   .title-right {
@@ -1040,7 +1049,7 @@
 
     <div class="backup-section">
       <h3 class="backup-title">数据备份（防丢失）</h3>
-      <p class="import-hint">学习进度只存在当前手机浏览器里，部分浏览器退出后会清空。建议定期导出备份文件保存到手机文件/网盘；丢失时把备份内容粘贴回来点「恢复数据」。</p>
+      <p class="import-hint">已开启云端自动备份的话，进度会自动上传到你的私有仓库，这里不用再手动导出。下面是额外保险：也可以导出一份备份文件存到手机文件/网盘。</p>
       <p class="import-hint" id="backup-hint"></p>
       <div class="backup-actions">
         <button id="export-btn" class="btn">导出并下载备份</button>
@@ -1093,10 +1102,10 @@
     <button data-view="mine">我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.5"></script>
+<script src="wordlist.js?v=2026.12.25.6"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.5';
+  var APP_VERSION = '2026.12.25.6';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
