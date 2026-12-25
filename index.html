@@ -214,6 +214,47 @@
     outline: none;
     border-color: var(--primary);
   }
+  .word-search {
+    width: 100%;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    font-size: 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--text);
+  }
+  .word-search:focus { outline: none; border-color: var(--primary); }
+  .list-more {
+    display: block;
+    width: 100%;
+    margin: 4px 0 18px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--primary);
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .list-count { color: var(--muted); font-size: 13px; margin: -4px 0 10px; }
+  .backup-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .backup-actions .btn { flex: 1; min-width: 150px; }
+  .save-warning {
+    position: fixed;
+    left: 16px; right: 16px; bottom: 76px;
+    z-index: 50;
+    max-width: 688px;
+    margin: 0 auto;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+    font-size: 14px;
+    line-height: 1.5;
+    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  }
   .nav-badge {
     display: inline-block;
     min-width: 18px;
@@ -767,6 +808,7 @@
     <div id="review-main" class="study-body">
       <div class="study-top">
         <span class="progress" id="review-progress">—</span>
+        <button class="star-btn" id="review-star" title="标记为易错">☆</button>
       </div>
       <div class="card" id="review-card">
         <div class="card-inner" id="review-card-inner">
@@ -794,8 +836,11 @@
   <!-- 词库 -->
   <main id="view-words" class="view">
     <div class="book-filter" id="word-filter"></div>
+    <input class="word-search" id="word-search" type="search" placeholder="搜索英文或中文释义" autocomplete="off">
     <div class="book-stats" id="book-stats"></div>
+    <div class="list-count" id="word-list-count"></div>
     <div id="word-list"></div>
+    <button class="list-more" id="word-list-more" style="display:none;">显示更多</button>
     <div id="word-list-empty" style="display:none;">词库为空，去「导入」添加单词</div>
   </main>
 
@@ -829,8 +874,12 @@
 
     <div class="backup-section">
       <h3 class="backup-title">数据备份（防丢失）</h3>
-      <p class="import-hint">学习进度只存在当前手机浏览器里，部分浏览器退出后会清空。建议定期点「导出我的数据」，把内容复制到备忘录保存；丢失时粘贴回来点「恢复数据」。</p>
-      <button id="export-btn" class="btn">导出我的数据</button>
+      <p class="import-hint">学习进度只存在当前手机浏览器里，部分浏览器退出后会清空。建议定期导出备份文件保存到手机文件/网盘；丢失时把备份内容粘贴回来点「恢复数据」。</p>
+      <p class="import-hint" id="backup-hint"></p>
+      <div class="backup-actions">
+        <button id="export-btn" class="btn">导出并下载备份</button>
+        <button id="copy-backup-btn" class="btn">复制备份内容</button>
+      </div>
       <textarea id="backup-text" placeholder="点「导出我的数据」后内容会出现在这里；恢复时把之前保存的内容粘贴到这里…"></textarea>
       <button id="import-backup-btn" class="btn">恢复数据</button>
       <div id="backup-result"></div>
@@ -1642,7 +1691,10 @@
         : ((w && typeof w.lastLearned === 'string') ? w.lastLearned : ''),
       nextReview: (w && typeof w.nextReview === 'number') ? w.nextReview : 0,
       learnedDate: (w && typeof w.learnedDate === 'string') ? w.learnedDate : '',
-      phonetic: (w && typeof w.phonetic === 'string') ? w.phonetic : ''
+      phonetic: (w && typeof w.phonetic === 'string') ? w.phonetic : '',
+      _learnEn: (w && typeof w._learnEn === 'number' && w._learnEn > 0) ? w._learnEn : undefined,
+      _learnCn: (w && typeof w._learnCn === 'number' && w._learnCn > 0) ? w._learnCn : undefined,
+      _pract: (w && typeof w._pract === 'number' && w._pract > 0) ? w._pract : undefined
     };
   }
 
@@ -1710,19 +1762,31 @@
     for (var i = 0; i < data.words.length; i++) {
       var w = data.words[i];
       if (!bs[w.word.toLowerCase()]) { words.push(w); continue; }
-      words.push({
+      var compactWord = {
         id: w.id, word: w.word, meaning: '', phonetic: '',
         book: w.book, stage: w.stage, knowCount: w.knowCount,
         lastReviewDate: w.lastReviewDate, nextReview: w.nextReview, learnedDate: w.learnedDate
-      });
+      };
+      if (w._learnEn) compactWord._learnEn = w._learnEn;
+      if (w._learnCn) compactWord._learnCn = w._learnCn;
+      if (w._pract) compactWord._pract = w._pract;
+      words.push(compactWord);
     }
     return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted, hardWords: data.hardWords || [] };
   }
+  var saveWarningShown = false;
   function saveData(data) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(compactForSave(data)));
     } catch (e) {
-      // 写入失败静默处理
+      if (!saveWarningShown && document.body) {
+        saveWarningShown = true;
+        var warning = document.createElement('div');
+        warning.className = 'save-warning';
+        warning.textContent = '⚠️ 学习进度保存失败，可能是浏览器存储已满或被限制。请尽快到「导入」页导出备份。';
+        document.body.appendChild(warning);
+        setTimeout(function () { warning.remove(); }, 8000);
+      }
     }
   }
 
@@ -1734,6 +1798,13 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  // 测验/拼写只显示核心释义，避免长释义把选项撑得太长；卡片背面仍显示完整释义
+  function shortMeaning(meaning) {
+    var text = String(meaning || '').replace(/\[[^\]]+\]\s*/g, '').trim();
+    var firstLine = text.split('\n')[0].trim();
+    return firstLine.length > 64 ? firstLine.slice(0, 64) + '…' : firstLine;
   }
 
   function dateStr(d) {
@@ -1880,7 +1951,7 @@
     var need = appData.settings.masteryCount || 3;
     var w = pickLearnWord();
     if (!w) return;
-    document.getElementById('learn-spell-meaning').textContent = w.meaning;
+    document.getElementById('learn-spell-meaning').textContent = shortMeaning(w.meaning);
     var input = document.getElementById('learn-spell-input');
     input.value = '';
     input.disabled = false;
@@ -1897,7 +1968,7 @@
     if (!w) return;
     var dir = Math.random() < 0.5 ? 'en' : 'cn';
     appData.learn.currentDir = dir;
-    document.getElementById('learn-quiz-question').textContent = dir === 'en' ? w.word : w.meaning;
+    document.getElementById('learn-quiz-question').textContent = dir === 'en' ? w.word : shortMeaning(w.meaning);
     var optBox = document.getElementById('learn-quiz-options');
     optBox.innerHTML = '';
     var opts = buildQuizOptions(w, dir);
@@ -1913,17 +1984,54 @@
     learnPracticeProgress(need);
   }
 
+  function meaningSegments(meaning) {
+    return String(meaning || '')
+      .replace(/\[[^\]]+\]/g, ' ')
+      .replace(/\b(?:n|v|vt|vi|a|adj|adv|prep|conj|pron|num|art|int)\./gi, ' ')
+      .split(/[\n,，;；、/]/)
+      .map(function (x) { return x.trim(); })
+      .filter(function (x) { return x.length >= 2; });
+  }
+
   function buildQuizOptions(w, dir) {
-    var correct = dir === 'en' ? w.meaning : w.word;
+    var correct = dir === 'en' ? shortMeaning(w.meaning) : w.word;
+    var correctSegments = meaningSegments(w.meaning);
+    var candidates = [];
+    appData.words.forEach(function (c) {
+      if (!c || c.id === w.id || c.word.toLowerCase() === w.word.toLowerCase()) return;
+      var txt = dir === 'en' ? shortMeaning(c.meaning) : c.word;
+      if (!txt || txt === correct) return;
+      var segments = meaningSegments(c.meaning);
+      // 排除与正确答案有相同中文义项的词，避免出现两个都对的选项
+      var overlaps = segments.some(function (seg) {
+        return correctSegments.some(function (correctSeg) {
+          return seg === correctSeg || seg.indexOf(correctSeg) >= 0 || correctSeg.indexOf(seg) >= 0;
+        });
+      });
+      if (overlaps) return;
+      var score = Math.random() * 18;
+      if (dir === 'en') {
+        score += Math.abs(txt.length - correct.length) * 1.4;
+        var correctPos = (String(w.meaning).match(/^([a-z]+\.)/i) || [])[1];
+        var candidatePos = (String(c.meaning).match(/^([a-z]+\.)/i) || [])[1];
+        if (correctPos && candidatePos && correctPos.toLowerCase() !== candidatePos.toLowerCase()) score += 10;
+      } else {
+        score += Math.abs(c.word.length - w.word.length) * 5;
+        if (c.word.charAt(0).toLowerCase() === w.word.charAt(0).toLowerCase()) score -= 4;
+      }
+      candidates.push({ text: txt, score: score });
+    });
+    candidates.sort(function (a, b) { return a.score - b.score; });
+    var pool = candidates.slice(0, 80);
     var opts = [{ text: correct, right: true }];
-    var used = [correct];
-    var guard = 0;
-    while (opts.length < 4 && guard++ < 300) {
-      var c = appData.words[Math.floor(Math.random() * appData.words.length)];
-      var txt = dir === 'en' ? c.meaning : c.word;
-      if (!txt || used.indexOf(txt) >= 0) continue;
-      used.push(txt);
-      opts.push({ text: txt, right: false });
+    var used = {};
+    used[correct] = true;
+    while (opts.length < 4 && pool.length) {
+      var idx = Math.floor(Math.random() * pool.length);
+      var picked = pool.splice(idx, 1)[0];
+      if (used[picked.text]) continue;
+      used[picked.text] = true;
+      opts.push({ text: picked.text, right: false });
     }
     while (opts.length < 4) opts.push({ text: '—', right: false });
     for (var j = opts.length - 1; j > 0; j--) {
@@ -2133,6 +2241,7 @@
     }
     main.style.display = 'flex';
     empty.style.display = 'none';
+    renderReviewStar();
     var dir = Math.random() < 0.5 ? 'en' : 'cn';
     document.getElementById('review-card-word').textContent = dir === 'en' ? w.word : w.meaning;
     document.getElementById('review-card-meaning').textContent = dir === 'en' ? w.meaning : w.word;
@@ -2288,20 +2397,33 @@
   }
 
   // ============ 词库列表 ============
+  var wordListLimit = 100;
   function renderWordList() {
     var list = document.getElementById('word-list');
     var empty = document.getElementById('word-list-empty');
-    var words = appData.words.filter(wordInWordFilter);
+    var more = document.getElementById('word-list-more');
+    var count = document.getElementById('word-list-count');
+    var searchEl = document.getElementById('word-search');
+    var query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    var words = appData.words.filter(function (w) {
+      if (!wordInWordFilter(w)) return false;
+      if (!query) return true;
+      return w.word.toLowerCase().indexOf(query) >= 0 || w.meaning.toLowerCase().indexOf(query) >= 0;
+    });
     if (words.length === 0) {
       list.innerHTML = '';
+      if (more) more.style.display = 'none';
+      if (count) count.textContent = '';
       empty.style.display = 'block';
-      empty.textContent = appData.words.length === 0
+      empty.textContent = query ? '没有找到匹配的单词' : (appData.words.length === 0
         ? '词库为空，去「导入」添加单词'
-        : '该词书暂无词汇';
+        : '该词书暂无词汇');
       return;
     }
     empty.style.display = 'none';
-    list.innerHTML = words.map(function (w) {
+    var shown = words.slice(0, wordListLimit);
+    if (count) count.textContent = '共 ' + words.length + ' 个词，当前显示 ' + shown.length + ' 个';
+    list.innerHTML = shown.map(function (w) {
       return '<div class="word-item">' +
         '<div class="word-item-main">' +
           '<div class="word-item-head">' +
@@ -2313,6 +2435,10 @@
         '<button class="word-item-del" data-id="' + w.id + '">删除</button>' +
       '</div>';
     }).join('');
+    if (more) {
+      more.style.display = words.length > shown.length ? 'block' : 'none';
+      more.textContent = '显示更多（还剩 ' + (words.length - shown.length) + ' 个）';
+    }
   }
 
   function formatDate(ts) {
@@ -2502,23 +2628,89 @@
     return m;
   }
 
-  document.getElementById('export-btn').addEventListener('click', function () {
+  function buildBackupText() {
     var builtin = buildBuiltinMap();
     var compact = { v: 1, words: [], settings: appData.settings, activity: appData.activity, deleted: appData.deleted, hardWords: appData.hardWords };
     appData.words.forEach(function (w) {
       var lw = w.word.toLowerCase();
       var isBuiltin = !!builtin[lw];
-      var hasProgress = (w.stage || 0) > 0 || (w.knowCount || 0) > 0 || !!w.learnedDate || (w.nextReview || 0) > 0;
-      if (isBuiltin && !hasProgress) return; // 内置且没学过：跳过，恢复时从词库重建
+      var hasProgress = (w.stage || 0) > 0 || (w.knowCount || 0) > 0 || !!w.learnedDate || (w.nextReview || 0) > 0 || w._learnEn || w._learnCn || w._pract;
+      if (isBuiltin && !hasProgress) return;
       var o = { w: w.word, s: w.stage || 0, k: w.knowCount || 0, d: w.learnedDate || '', n: w.nextReview || 0, l: w.lastReviewDate || '' };
+      if (w._learnEn) o.le = w._learnEn;
+      if (w._learnCn) o.lc = w._learnCn;
+      if (w._pract) o.pr = w._pract;
       if (w.book && w.book.length && (w.book.length > 1 || w.book[0] !== 'cet4')) o.b = w.book;
       if (!isBuiltin) { o.m = w.meaning || ''; o.p = w.phonetic || ''; }
       compact.words.push(o);
     });
-    document.getElementById('backup-text').value = JSON.stringify(compact);
+    return { text: JSON.stringify(compact), count: compact.words.length };
+  }
+
+  function markBackupDone() {
+    appData.settings.lastBackupAt = todayStr();
+    saveData(appData);
+    renderBackupHint();
+  }
+
+  function renderBackupHint() {
+    var el = document.getElementById('backup-hint');
+    if (!el || typeof appData === 'undefined') return;
+    var learned = appData.words.filter(function (w) { return w.stage > 0; }).length;
+    var last = appData.settings.lastBackupAt || '';
+    if (!last) {
+      el.textContent = learned > 0 ? '⚠️ 还没有导出过备份，建议现在导出一次。' : '';
+      return;
+    }
+    var days = Math.floor((startOfToday() - new Date(last + 'T00:00:00').getTime()) / 86400000);
+    el.textContent = days >= 7
+      ? '⚠️ 上次备份是 ' + last + '，已经 ' + days + ' 天了，建议重新导出。'
+      : '上次备份：' + last;
+  }
+
+  document.getElementById('export-btn').addEventListener('click', function () {
+    var backup = buildBackupText();
+    document.getElementById('backup-text').value = backup.text;
     var result = document.getElementById('backup-result');
-    result.textContent = '已导出（精简，含 ' + compact.words.length + ' 个词的进度），请全选复制保存';
+    try {
+      var blob = new Blob([backup.text], { type: 'application/json;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'wordbook-backup-' + todayStr() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      result.textContent = '已导出备份文件（含 ' + backup.count + ' 个词的进度），请保存好这个文件';
+    } catch (e) {
+      result.textContent = '已生成备份内容（含 ' + backup.count + ' 个词的进度），请点「复制备份内容」保存';
+    }
     result.className = 'ok';
+    markBackupDone();
+  });
+
+  document.getElementById('copy-backup-btn').addEventListener('click', function () {
+    var backup = buildBackupText();
+    var textarea = document.getElementById('backup-text');
+    var result = document.getElementById('backup-result');
+    textarea.value = backup.text;
+    function done(ok) {
+      result.textContent = ok
+        ? '已复制备份内容（含 ' + backup.count + ' 个词的进度），请粘贴到备忘录保存'
+        : '复制失败，请长按下方文本框全选复制';
+      result.className = ok ? 'ok' : 'err';
+      if (ok) markBackupDone();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(backup.text).then(function () { done(true); }, function () {
+        textarea.select();
+        done(document.execCommand && document.execCommand('copy'));
+      });
+    } else {
+      textarea.select();
+      done(document.execCommand && document.execCommand('copy'));
+    }
   });
 
   document.getElementById('import-backup-btn').addEventListener('click', function () {
@@ -2532,6 +2724,7 @@
     try {
       var d = JSON.parse(txt);
       if (!d || !Array.isArray(d.words)) throw new Error('bad');
+      if (!confirm('恢复备份会覆盖当前学习进度（备份含 ' + d.words.length + ' 个词），确定继续吗？')) return;
       var builtin = buildBuiltinMap();
       var words = (d.words || []).map(function (o) {
         var b = builtin[(o.w || '').toLowerCase()];
@@ -2545,7 +2738,10 @@
           knowCount: o.k || 0,
           learnedDate: o.d || '',
           nextReview: o.n || 0,
-          lastReviewDate: o.l || ''
+          lastReviewDate: o.l || '',
+          _learnEn: o.le || undefined,
+          _learnCn: o.lc || undefined,
+          _pract: o.pr || undefined
         };
       });
       var data = {
@@ -2711,6 +2907,14 @@
     btn.textContent = hard ? '★' : '☆';
     btn.classList.toggle('on', hard);
   }
+  function renderReviewStar() {
+    var btn = document.getElementById('review-star');
+    if (!btn) return;
+    var w = findWord(reviewQueue[reviewIndex]);
+    var hard = w ? isHard(w.word) : false;
+    btn.textContent = hard ? '★' : '☆';
+    btn.classList.toggle('on', hard);
+  }
   function renderHardWords() {
     var list = document.getElementById('hard-list');
     var empty = document.getElementById('hard-empty');
@@ -2746,6 +2950,13 @@
     if (!w) return;
     toggleHard(w.word);
     renderStar();
+  });
+
+  document.getElementById('review-star').addEventListener('click', function () {
+    var w = findWord(reviewQueue[reviewIndex]);
+    if (!w) return;
+    toggleHard(w.word);
+    renderReviewStar();
   });
 
   // 完成提示里的「再学 N 个」按钮
@@ -2784,6 +2995,8 @@
       renderLearned();
     } else if (name === 'hard') {
       renderHardWords();
+    } else if (name === 'import') {
+      renderBackupHint();
     }
   }
 
@@ -2814,8 +3027,17 @@
     var btn = e.target.closest('.filter-btn');
     if (!btn) return;
     appData.settings.wordFilter = btn.dataset.book;
+    wordListLimit = 100;
     saveData(appData);
     renderWordFilter();
+    renderWordList();
+  });
+  document.getElementById('word-search').addEventListener('input', function () {
+    wordListLimit = 100;
+    renderWordList();
+  });
+  document.getElementById('word-list-more').addEventListener('click', function () {
+    wordListLimit += 100;
     renderWordList();
   });
 
@@ -2843,8 +3065,11 @@
   renderBookFilters();
   renderWordFilter();
   renderLearn();
-  renderWordList();
   renderStats();
+  renderBackupHint();
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(function () {});
+  }
   switchView('study');
 </script>
 </body>
