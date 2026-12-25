@@ -781,6 +781,16 @@
   }
   .task-btn.secondary { background: var(--surface-muted); color: var(--text); }
   .today-chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px 8px; margin-bottom: 14px; }
+  .forecast-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+  .forecast-day { text-align: center; }
+  .forecast-bar-wrap { height: 64px; display: flex; align-items: flex-end; justify-content: center; }
+  .forecast-bar { width: 70%; max-width: 28px; min-height: 3px; border-radius: 6px 6px 2px 2px; background: var(--primary); opacity: .85; }
+  .forecast-bar.heavy { background: #e8590c; opacity: 1; }
+  .forecast-bar.today { opacity: 1; }
+  .forecast-num { font-size: 15px; font-weight: 700; margin-top: 5px; }
+  .forecast-num.heavy { color: #e8590c; }
+  .forecast-label { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .forecast-advice { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 12px 0 8px; }
   .today-chart-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
   .menu-row {
     display: flex; justify-content: space-between; align-items: center; width: 100%;
@@ -864,6 +874,11 @@
       <div class="task-sub" id="today-review-sub">—</div>
       <div style="height:12px"></div>
       <button class="task-btn secondary" id="today-start-review">开始复习</button>
+    </div>
+    <div class="today-chart-card">
+      <div class="today-chart-title">未来 7 天复习预报</div>
+      <div class="forecast-grid" id="forecast-grid"></div>
+      <p class="forecast-advice" id="forecast-advice"></p>
     </div>
     <div class="today-chart-card">
       <div class="today-chart-title">最近 14 天学习量</div>
@@ -1102,10 +1117,10 @@
     <button data-view="mine">我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.6"></script>
+<script src="wordlist.js?v=2026.12.25.7"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.6';
+  var APP_VERSION = '2026.12.25.7';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2841,6 +2856,52 @@
       return w.stage > 0 && w.nextReview <= ts && wordInFilter(w);
     }).length;
   }
+  function renderForecast() {
+    var grid = document.getElementById('forecast-grid');
+    var advice = document.getElementById('forecast-advice');
+    if (!grid || !advice) return;
+    var today = startOfToday();
+    var counts = [];
+    for (var i = 0; i < 7; i++) {
+      var dayStart = addDays(today, i);
+      var dayEnd = addDays(today, i + 1) - 1;
+      var c = appData.words.filter(function (w) {
+        if (w.stage <= 0 || !wordInFilter(w)) return false;
+        return i === 0 ? w.nextReview <= dayEnd : (w.nextReview >= dayStart && w.nextReview <= dayEnd);
+      }).length;
+      counts.push(c);
+    }
+    var max = Math.max.apply(null, counts.concat([1]));
+    var goal = appData.settings.dailyGoal || 20;
+    var heavyLine = Math.max(50, goal * 3);
+    var weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    grid.innerHTML = counts.map(function (c, i) {
+      var d = new Date(addDays(today, i));
+      var label = i === 0 ? '今天' : (i === 1 ? '明天' : weekNames[d.getDay()]);
+      var dateLabel = (d.getMonth() + 1) + '/' + d.getDate();
+      var h = Math.max(3, Math.round(c / max * 64));
+      var heavy = c >= heavyLine;
+      return '<div class="forecast-day">' +
+        '<div class="forecast-bar-wrap"><div class="forecast-bar' + (heavy ? ' heavy' : '') + (i === 0 ? ' today' : '') + '" style="height:' + h + 'px"></div></div>' +
+        '<div class="forecast-num' + (heavy ? ' heavy' : '') + '">' + c + '</div>' +
+        '<div class="forecast-label">' + label + '<br>' + dateLabel + '</div></div>';
+    }).join('');
+    var future = counts.slice(1);
+    var futureMax = Math.max.apply(null, future.concat([0]));
+    var futureMaxIdx = future.indexOf(futureMax) + 1;
+    var total = counts.reduce(function (a, b) { return a + b; }, 0);
+    var maxDate = new Date(addDays(today, futureMaxIdx));
+    var maxLabel = (futureMaxIdx === 1 ? '明天' : weekNames[maxDate.getDay()]) + '（' + (maxDate.getMonth() + 1) + '/' + maxDate.getDate() + '）';
+    if (total === 0) {
+      advice.textContent = '未来 7 天暂时没有到期复习，学新词后这里会自动更新。';
+    } else if (futureMax >= heavyLine) {
+      advice.textContent = '⚠️ ' + maxLabel + '要复习 ' + futureMax + ' 个，比较多。建议今天先把复习清掉，新词少学一点（比如 10 个），别再加量。';
+    } else if (futureMax >= Math.max(35, goal * 2)) {
+      advice.textContent = '未来 7 天共 ' + total + ' 个复习，最多的是' + maxLabel + ' ' + futureMax + ' 个。按每天 ' + goal + ' 个新词的节奏走没问题，先复习再学新词。';
+    } else {
+      advice.textContent = '未来 7 天共 ' + total + ' 个复习，压力不大。按每天 ' + goal + ' 个新词稳步推进，状态好可以适当加量。';
+    }
+  }
   function renderToday() {
     if (!document.getElementById('today-sub')) return;
     ensureLearnQueue();
@@ -2860,6 +2921,7 @@
     document.getElementById('today-review-sub').textContent =
       due > 0 ? ('明天还有 ' + tomorrow + ' 个到期') : ('今天没有待复习，明天有 ' + tomorrow + ' 个到期');
     document.getElementById('today-start-review').textContent = due > 0 ? '开始复习' : '暂无待复习';
+    renderForecast();
     var hint = document.getElementById('today-backup-hint');
     var cloudCfg = cloudConfig();
     var last = appData.settings.lastBackupAt || '';
