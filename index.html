@@ -861,6 +861,7 @@
   .mode-row { background: var(--surface-muted); border-radius: 99px; padding: 4px; gap: 4px; }
   .mode-btn { border: none; background: none; border-radius: 99px; padding: 8px 0; }
   .mode-btn.active { box-shadow: 0 1px 4px rgba(15,23,42,.18); }
+  .spell-meaning.listen-prompt { cursor: pointer; color: var(--primary); font-weight: 600; }
   .study-progress-bar { height: 6px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; margin: -6px 0 14px; }
   .study-progress-fill { height: 100%; width: 0%; background: var(--primary); border-radius: 99px; transition: width .3s; }
   .card-face { border-radius: 20px; }
@@ -938,6 +939,7 @@
         <button class="mode-btn active" data-mode="flip">翻卡</button>
         <button class="mode-btn" data-mode="spell">拼写</button>
         <button class="mode-btn" data-mode="quiz">测验</button>
+        <button class="mode-btn" data-mode="listen">听写</button>
       </div>
       <div class="study-top">
         <span class="progress" id="learn-progress">—</span>
@@ -998,6 +1000,7 @@
         <button class="mode-btn active" data-mode="flip">翻卡</button>
         <button class="mode-btn" data-mode="spell">拼写</button>
         <button class="mode-btn" data-mode="quiz">测验</button>
+        <button class="mode-btn" data-mode="listen">听写</button>
       </div>
       <div class="study-top">
         <span class="progress" id="review-progress">—</span>
@@ -1151,6 +1154,11 @@
       <button class="seg-btn" data-font="42">中</button>
       <button class="seg-btn" data-font="50">大</button>
     </div>
+    <div class="page-sub" style="margin:4px 0 8px;">自动朗读（单词出现时读一遍）</div>
+    <div class="seg-row" id="autospeak-row">
+      <button class="seg-btn" data-autospeak="on">开启</button>
+      <button class="seg-btn" data-autospeak="off">关闭</button>
+    </div>
   </main>
 
   <nav class="tabs">
@@ -1160,10 +1168,10 @@
     <button data-view="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.10"></script>
+<script src="wordlist.js?v=2026.12.25.11"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.10';
+  var APP_VERSION = '2026.12.25.11';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -1964,7 +1972,7 @@
   function defaultData() {
     return {
       words: [],
-      settings: { dailyGoal: 20, masteryCount: 3, practiceMode: 'flip', reviewMode: 'flip', theme: 'auto', fontSize: 42, bookFilter: 'all', wordFilter: 'all' },
+      settings: { dailyGoal: 20, masteryCount: 3, practiceMode: 'flip', reviewMode: 'flip', theme: 'auto', fontSize: 42, bookFilter: 'all', wordFilter: 'all', autoSpeak: true },
       learn: { date: '', goal: 0, queue: [] },
       activity: {},
       deleted: [],
@@ -2001,6 +2009,7 @@
     if (typeof data.settings.masteryCount !== 'number' || data.settings.masteryCount < 1) data.settings.masteryCount = 3;
     if (typeof data.settings.practiceMode !== 'string') data.settings.practiceMode = 'flip';
     if (typeof data.settings.reviewMode !== 'string') data.settings.reviewMode = 'flip';
+    if (typeof data.settings.autoSpeak !== 'boolean') data.settings.autoSpeak = true;
     if (typeof data.settings.theme !== 'string') data.settings.theme = 'auto';
     if (typeof data.settings.fontSize !== 'number') data.settings.fontSize = 42;
     if (!data.learn) {
@@ -2502,7 +2511,7 @@
     var quiz = document.getElementById('learn-quiz');
     var actions = document.getElementById('learn-actions');
     card.style.display = (mode === 'flip') ? 'block' : 'none';
-    spell.style.display = (mode === 'spell') ? 'flex' : 'none';
+    spell.style.display = (mode === 'spell' || mode === 'listen') ? 'flex' : 'none';
     quiz.style.display = (mode === 'quiz') ? 'flex' : 'none';
     actions.style.display = (mode === 'flip') ? '' : 'none';
   }
@@ -2531,11 +2540,19 @@
     wprog.textContent = '已答对 ' + cnt + '/' + need;
   }
 
-  function renderLearnSpell() {
+  function renderLearnSpell(listen) {
     var need = appData.settings.masteryCount || 3;
     var w = pickLearnWord();
     if (!w) return;
-    document.getElementById('learn-spell-meaning').textContent = shortMeaning(w.meaning);
+    var meaningEl = document.getElementById('learn-spell-meaning');
+    if (listen) {
+      meaningEl.textContent = '🔊 听发音，拼出这个单词（点这里重听）';
+      meaningEl.classList.add('listen-prompt');
+      autoSpeak(w.word);
+    } else {
+      meaningEl.textContent = shortMeaning(w.meaning);
+      meaningEl.classList.remove('listen-prompt');
+    }
     var input = document.getElementById('learn-spell-input');
     input.value = '';
     input.disabled = false;
@@ -2566,6 +2583,7 @@
     document.getElementById('learn-quiz-result').textContent = '';
     document.getElementById('learn-quiz-result').className = '';
     learnPracticeProgress(need);
+    if (dir === 'en') autoSpeak(w.word);
   }
 
   function meaningSegments(meaning) {
@@ -2658,7 +2676,7 @@
 
     var mode = appData.settings.practiceMode || 'flip';
     setLearnModeUI(mode);
-    if (mode === 'spell') { renderLearnSpell(); return; }
+    if (mode === 'spell' || mode === 'listen') { renderLearnSpell(mode === 'listen'); return; }
     if (mode === 'quiz') { renderLearnQuiz(); return; }
 
     var need = appData.settings.masteryCount || 3;
@@ -2718,6 +2736,7 @@
       wprog.textContent = '英 ' + en + '/' + need + ' · 中 ' + cn + '/' + need;
     }
     snapCardUnflip(inner, actions);
+    if (dir === 'en') autoSpeak(w.word);
   }
 
   function learnAnswer(know) {
@@ -2801,7 +2820,7 @@
   }
   function setReviewModeUI(mode) {
     document.getElementById('review-card').style.display = (mode === 'flip') ? 'block' : 'none';
-    document.getElementById('review-spell').style.display = (mode === 'spell') ? 'flex' : 'none';
+    document.getElementById('review-spell').style.display = (mode === 'spell' || mode === 'listen') ? 'flex' : 'none';
     document.getElementById('review-quiz').style.display = (mode === 'quiz') ? 'flex' : 'none';
     document.getElementById('review-actions').style.display = (mode === 'flip') ? '' : 'none';
     document.querySelectorAll('#review-mode-row .mode-btn').forEach(function (b) {
@@ -2843,8 +2862,16 @@
     var mode = appData.settings.reviewMode || 'flip';
     setReviewModeUI(mode);
     var dir = reviewDir;
-    if (mode === 'spell') {
-      document.getElementById('review-spell-meaning').textContent = shortMeaning(w.meaning);
+    if (mode === 'spell' || mode === 'listen') {
+      var rMeaningEl = document.getElementById('review-spell-meaning');
+      if (mode === 'listen') {
+        rMeaningEl.textContent = '🔊 听发音，拼出这个单词（点这里重听）';
+        rMeaningEl.classList.add('listen-prompt');
+        autoSpeak(w.word);
+      } else {
+        rMeaningEl.textContent = shortMeaning(w.meaning);
+        rMeaningEl.classList.remove('listen-prompt');
+      }
       var input = document.getElementById('review-spell-input');
       input.value = ''; input.disabled = false;
       document.getElementById('review-spell-btn').disabled = false;
@@ -2866,6 +2893,7 @@
       });
       var qr = document.getElementById('review-quiz-result');
       qr.textContent = ''; qr.className = '';
+      if (dir === 'en') autoSpeak(w.word);
       return;
     }
     document.getElementById('review-card-word').textContent = dir === 'en' ? w.word : w.meaning;
@@ -2880,6 +2908,7 @@
     backPhon.style.display = backPhonText ? '' : 'none';
     document.getElementById('review-speak-back').style.display = dir === 'cn' ? '' : 'none';
     snapCardUnflip(inner, actions);
+    if (dir === 'en') autoSpeak(w.word);
   }
 
   function reviewAnswer(know) {
@@ -3049,6 +3078,9 @@
     });
     var size = appData.settings.fontSize || 42;
     document.documentElement.style.setProperty('--word-size', size + 'px');
+    document.querySelectorAll('#autospeak-row .seg-btn').forEach(function (b) {
+      b.classList.toggle('active', (b.dataset.autospeak === 'on') === (appData.settings.autoSpeak !== false));
+    });
     document.querySelectorAll('#font-row .seg-btn').forEach(function (b) {
       b.classList.toggle('active', parseInt(b.dataset.font, 10) === size);
     });
@@ -3140,6 +3172,14 @@
     }
     audio.onerror = fallback;
     audio.play().catch(fallback);
+  }
+  var lastAutoSpeak = { word: '', at: 0 };
+  function autoSpeak(word) {
+    if (!word || appData.settings.autoSpeak === false) return;
+    var now = Date.now();
+    if (lastAutoSpeak.word === word && now - lastAutoSpeak.at < 900) return;
+    lastAutoSpeak = { word: word, at: now };
+    speak(word);
   }
 
   // ============ 词库列表 ============
@@ -3686,6 +3726,10 @@
       var actions = document.getElementById(actionsId);
       var flipped = inner.classList.toggle('flipped');
       actions.classList.toggle('show', flipped);
+      if (flipped) {
+        var w2 = answerFn === learnAnswer ? findWord(appData.learn.current) : findWord(reviewQueue[reviewIndex]);
+        if (w2) autoSpeak(w2.word);
+      }
     });
     document.getElementById(knowId).addEventListener('click', function () { answerFn(true); });
     document.getElementById(dontId).addEventListener('click', function () { answerFn(false); });
@@ -3703,6 +3747,17 @@
     document.getElementById(speakId).addEventListener('click', speakWord);
     document.getElementById(speakBackId).addEventListener('click', speakWord);
   }
+
+  document.getElementById('learn-spell-meaning').addEventListener('click', function () {
+    if (appData.settings.practiceMode !== 'listen') return;
+    var w = findWord(appData.learn.current);
+    if (w) speak(w.word);
+  });
+  document.getElementById('review-spell-meaning').addEventListener('click', function () {
+    if (appData.settings.reviewMode !== 'listen') return;
+    var w = findWord(reviewQueue[reviewIndex]);
+    if (w) speak(w.word);
+  });
 
   bindCard('learn-card', 'learn-card-inner', 'learn-actions',
            'learn-know', 'learn-dont', 'learn-speak', 'learn-speak-back', learnAnswer);
@@ -3854,6 +3909,13 @@
       appData.settings.theme = btn.dataset.theme;
       saveData(appData);
       applyTheme();
+    });
+  });
+  document.querySelectorAll('#autospeak-row .seg-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      appData.settings.autoSpeak = btn.dataset.autospeak === 'on';
+      saveData(appData);
+      renderMine();
     });
   });
   document.querySelectorAll('#font-row .seg-btn').forEach(function (btn) {
