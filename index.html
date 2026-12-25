@@ -781,6 +781,7 @@
   }
   .task-btn.secondary { background: var(--surface-muted); color: var(--text); }
   .today-chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px 8px; margin-bottom: 14px; }
+  .skip-btn { border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; white-space: nowrap; vertical-align: middle; }
   .forecast-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
   .forecast-day { text-align: center; }
   .forecast-bar-wrap { height: 64px; display: flex; align-items: flex-end; justify-content: center; }
@@ -912,7 +913,10 @@
       </div>
       <div class="study-top">
         <span class="progress" id="learn-progress">—</span>
-        <button class="star-btn" id="learn-star" title="标记为易错">☆</button>
+        <span>
+          <button class="skip-btn" id="learn-skip" title="这个词已经会了">太简单，跳过</button>
+          <button class="star-btn" id="learn-star" title="标记为易错">☆</button>
+        </span>
       </div>
       <div class="card" id="learn-card">
         <div class="card-inner" id="learn-card-inner">
@@ -1117,10 +1121,10 @@
     <button data-view="mine">我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.7"></script>
+<script src="wordlist.js?v=2026.12.25.8"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.7';
+  var APP_VERSION = '2026.12.25.8';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2372,7 +2376,7 @@
     });
     var goal = appData.settings.dailyGoal;
     var remaining = Math.max(0, goal - learned);
-    appData.words.forEach(function (w) { if (w.stage === 0) { delete w._learnEn; delete w._learnCn; delete w._pract; } });
+    // 保留未学完单词的答对进度，改设置/跨天不重来
     var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
     // 高频词优先：按词频排名从小到大排序（越常用越靠前，未收录排最后）
     var fm = wordFreqMap();
@@ -2701,6 +2705,7 @@
   var reviewIndex = 0;
   var reviewDir = 'en';
   var reviewBusy = false;
+  var reviewFailedToday = {};
 
   function buildReviewQueue() {
     var now = Date.now();
@@ -2711,6 +2716,7 @@
     reviewQueue = due.map(function (w) { return w.id; });
     reviewIndex = 0;
     reviewBusy = false;
+    reviewFailedToday = {};
     reviewDir = Math.random() < 0.5 ? 'en' : 'cn';
   }
   function setReviewModeUI(mode) {
@@ -2800,12 +2806,20 @@
     if (!w) return;
     reviewBusy = true;
     if (know) {
-      w.stage = Math.min(w.stage + 1, 5);
-      w.nextReview = addDays(startOfToday(), INTERVALS[w.stage]);
+      if (reviewFailedToday[w.id]) {
+        // 今天答错过：当天答对只安排明天复习，不升级
+        w.stage = 1;
+        w.nextReview = addDays(startOfToday(), 1);
+        delete reviewFailedToday[w.id];
+      } else {
+        w.stage = Math.min(w.stage + 1, 5);
+        w.nextReview = addDays(startOfToday(), INTERVALS[w.stage]);
+      }
       w.knowCount = (w.knowCount || 0) + 1;
       w.lastReviewDate = todayStr();
       reviewIndex++;
     } else {
+      reviewFailedToday[w.id] = true;
       w.stage = 1;
       w.nextReview = addDays(startOfToday(), 1); // 明天从 1 天重新开始
       w.lastReviewDate = todayStr();
@@ -3462,6 +3476,23 @@
     }
   });
   renderCloudStatus();
+
+  document.getElementById('learn-skip').addEventListener('click', function () {
+    var w = findWord(appData.learn.current);
+    if (!w) return;
+    if (!confirm('「' + w.word + '」已经会了？跳过后 15 天后再复习一次确认。')) return;
+    w.stage = 5;
+    w.nextReview = addDays(startOfToday(), INTERVALS[5]);
+    if (!w.learnedDate) w.learnedDate = todayStr();
+    delete w._learnEn; delete w._learnCn; delete w._pract;
+    appData.learn.queue = appData.learn.queue.filter(function (qid) { return qid !== w.id; });
+    appData.learn.current = null;
+    recordActivity();
+    saveData(appData);
+    renderLearn();
+    renderStats();
+    renderToday();
+  });
 
   // ============ 每日新词数量设置 ============
   document.getElementById('daily-goal-input').addEventListener('change', function () {
