@@ -1168,10 +1168,10 @@
     <button data-view="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.11"></script>
+<script src="wordlist.js?v=2026.12.25.12"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.11';
+  var APP_VERSION = '2026.12.25.12';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2548,7 +2548,7 @@
     if (listen) {
       meaningEl.textContent = '🔊 听发音，拼出这个单词（点这里重听）';
       meaningEl.classList.add('listen-prompt');
-      autoSpeak(w.word);
+      autoSpeak(w.word, true);
     } else {
       meaningEl.textContent = shortMeaning(w.meaning);
       meaningEl.classList.remove('listen-prompt');
@@ -2583,7 +2583,6 @@
     document.getElementById('learn-quiz-result').textContent = '';
     document.getElementById('learn-quiz-result').className = '';
     learnPracticeProgress(need);
-    if (dir === 'en') autoSpeak(w.word);
   }
 
   function meaningSegments(meaning) {
@@ -2867,7 +2866,7 @@
       if (mode === 'listen') {
         rMeaningEl.textContent = '🔊 听发音，拼出这个单词（点这里重听）';
         rMeaningEl.classList.add('listen-prompt');
-        autoSpeak(w.word);
+        autoSpeak(w.word, true);
       } else {
         rMeaningEl.textContent = shortMeaning(w.meaning);
         rMeaningEl.classList.remove('listen-prompt');
@@ -2893,7 +2892,6 @@
       });
       var qr = document.getElementById('review-quiz-result');
       qr.textContent = ''; qr.className = '';
-      if (dir === 'en') autoSpeak(w.word);
       return;
     }
     document.getElementById('review-card-word').textContent = dir === 'en' ? w.word : w.meaning;
@@ -3173,12 +3171,11 @@
     audio.onerror = fallback;
     audio.play().catch(fallback);
   }
-  var lastAutoSpeak = { word: '', at: 0 };
-  function autoSpeak(word) {
+  var lastAutoSpeakWord = '';
+  function autoSpeak(word, force) {
     if (!word || appData.settings.autoSpeak === false) return;
-    var now = Date.now();
-    if (lastAutoSpeak.word === word && now - lastAutoSpeak.at < 900) return;
-    lastAutoSpeak = { word: word, at: now };
+    if (!force && lastAutoSpeakWord === word) return; // 同一张卡不重复读
+    lastAutoSpeakWord = word;
     speak(word);
   }
 
@@ -3726,10 +3723,6 @@
       var actions = document.getElementById(actionsId);
       var flipped = inner.classList.toggle('flipped');
       actions.classList.toggle('show', flipped);
-      if (flipped) {
-        var w2 = answerFn === learnAnswer ? findWord(appData.learn.current) : findWord(reviewQueue[reviewIndex]);
-        if (w2) autoSpeak(w2.word);
-      }
     });
     document.getElementById(knowId).addEventListener('click', function () { answerFn(true); });
     document.getElementById(dontId).addEventListener('click', function () { answerFn(false); });
