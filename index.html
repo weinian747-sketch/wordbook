@@ -840,6 +840,38 @@
     .stat-chart { display: none; }
   }
 
+  /* UI v2：层级、按钮主次、导航图标 */
+  .task-card, .today-chart-card, .menu-row, .backup-section { box-shadow: 0 1px 3px rgba(15,23,42,.05); }
+  body.dark .task-card, body.dark .today-chart-card, body.dark .menu-row, body.dark .backup-section { box-shadow: none; }
+  .task-card.primary { border-color: var(--primary); }
+  .task-card .task-num.big { font-size: 34px; }
+  .btn.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn.secondary:active { background: var(--surface-muted); }
+  .btn.ghost { background: none; color: var(--muted); border: none; font-weight: 500; }
+  .btn.ghost:active { background: var(--surface-muted); }
+  #cloud-status { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); }
+  #cloud-status::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #9ca3af; flex-shrink: 0; }
+  #cloud-status.on::before { background: #2f9e44; }
+  details.fold { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 4px 18px 14px; margin-bottom: 14px; }
+  details.fold > summary { list-style: none; cursor: pointer; padding: 14px 0 10px; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::after { content: '›'; color: var(--muted); font-size: 20px; transition: transform .2s; }
+  details.fold[open] > summary::after { transform: rotate(90deg); }
+  details.fold .backup-section { border: none; box-shadow: none; padding: 0; margin: 0; background: none; }
+  .mode-row { background: var(--surface-muted); border-radius: 99px; padding: 4px; gap: 4px; }
+  .mode-btn { border: none; background: none; border-radius: 99px; padding: 8px 0; }
+  .mode-btn.active { box-shadow: 0 1px 4px rgba(15,23,42,.18); }
+  .study-progress-bar { height: 6px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; margin: -6px 0 14px; }
+  .study-progress-fill { height: 100%; width: 0%; background: var(--primary); border-radius: 99px; transition: width .3s; }
+  .card-face { border-radius: 20px; }
+  .card-word { font-weight: 800; letter-spacing: .01em; }
+  .act { border-radius: 14px; }
+  .act.dont { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+  nav.tabs { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
+  nav.tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 5px; font-size: 12px; border-radius: 12px; color: var(--muted); }
+  nav.tabs button svg { width: 21px; height: 21px; }
+  nav.tabs button.active { color: var(--primary); background: var(--surface-muted); font-weight: 700; }
+
   /* 专注模式：隐藏非学习元素，只留卡片和进度 */
   body.focus .back-row { display: none; }
   body.focus header .mini-stats { display: none; }
@@ -863,27 +895,23 @@
 
   <!-- 今日页 -->
   <main id="view-today" class="view active">
-    <div class="page-title">今天学什么</div>
+    <div class="page-title" id="today-title">今天学什么</div>
     <div class="page-sub" id="today-sub">—</div>
+    <div class="task-card primary">
+      <div class="task-head"><span class="task-name">待复习</span><span class="task-num big" id="today-review-num">0</span></div>
+      <div class="task-sub" id="today-review-sub">—</div>
+      <div style="height:12px"></div>
+      <button class="task-btn" id="today-start-review">开始复习</button>
+    </div>
     <div class="task-card">
       <div class="task-head"><span class="task-name">新词</span><span class="task-num" id="today-learn-num">0 / 20</span></div>
       <div class="progress-bar"><div class="progress-fill" id="today-learn-bar" style="width:0%"></div></div>
-      <button class="task-btn" id="today-start-learn">开始学新词</button>
-    </div>
-    <div class="task-card">
-      <div class="task-head"><span class="task-name">待复习</span><span class="task-num" id="today-review-num">0</span></div>
-      <div class="task-sub" id="today-review-sub">—</div>
-      <div style="height:12px"></div>
-      <button class="task-btn secondary" id="today-start-review">开始复习</button>
+      <button class="task-btn secondary" id="today-start-learn">开始学新词</button>
     </div>
     <div class="today-chart-card">
       <div class="today-chart-title">未来 7 天复习预报</div>
       <div class="forecast-grid" id="forecast-grid"></div>
       <p class="forecast-advice" id="forecast-advice"></p>
-    </div>
-    <div class="today-chart-card">
-      <div class="today-chart-title">最近 14 天学习量</div>
-      <div class="stat-chart" id="stat-chart"></div>
     </div>
     <p class="import-hint" id="today-backup-hint"></p>
   </main>
@@ -918,6 +946,7 @@
           <button class="star-btn" id="learn-star" title="标记为易错">☆</button>
         </span>
       </div>
+      <div class="study-progress-bar"><div class="study-progress-fill" id="learn-progress-fill"></div></div>
       <div class="card" id="learn-card">
         <div class="card-inner" id="learn-card-inner">
           <div class="card-face card-front">
@@ -974,6 +1003,7 @@
         <span class="progress" id="review-progress">—</span>
         <button class="star-btn" id="review-star" title="标记为易错">☆</button>
       </div>
+      <div class="study-progress-bar"><div class="study-progress-fill" id="review-progress-fill"></div></div>
       <div class="card" id="review-card">
         <div class="card-inner" id="review-card-inner">
           <div class="card-face card-front">
@@ -1032,52 +1062,56 @@
   <main id="view-import" class="view">
     <div class="back-row"><button class="back-btn" data-goto="mine">‹ 我的</button></div>
     <div class="page-title">导入与备份</div>
-    <p class="import-hint">
-      第一行可写词书名（四级 / 六级 / 雅思 / 汽车出口商务），后面每行「单词,释义」。<br>
-      不写第一行则导入到下方选中的词书。例如：<br>
-      六级<br>
-      abandon,放弃<br>
-      abrupt,突然的
-    </p>
-    <div class="import-book-row">
-      <label for="import-book">导入到词书：</label>
-      <select id="import-book">
-        <option value="cet4">四级</option>
-        <option value="cet6">六级</option>
-        <option value="ielts">雅思</option>
-        <option value="business">汽车出口商务</option>
-      </select>
-    </div>
-    <textarea id="import-text" placeholder="在这里粘贴单词列表…"></textarea>
-    <button id="import-btn" class="btn">导入</button>
-    <div id="import-result"></div>
-
     <div class="backup-section">
-      <h3 class="backup-title">☁️ 云端自动备份</h3>
-      <p class="import-hint">学习进度自动上传到你自己的 GitHub 私有仓库，清浏览器数据、换手机都不怕。只需设置一次：粘贴一个只授权备份仓库的访问令牌（Token），之后每次学习完自动同步。</p>
+      <h3 class="backup-title">云端自动备份</h3>
       <p class="import-hint" id="cloud-status"></p>
+      <p class="import-hint">进度自动上传到你自己的 GitHub 私有仓库，清浏览器数据、换手机都不怕。首次使用粘贴访问令牌开启，之后自动同步。</p>
       <input type="password" id="cloud-token" class="cloud-input" placeholder="粘贴 GitHub 访问令牌（github_pat_ 开头）" autocomplete="off">
       <div class="backup-actions">
         <button id="cloud-save-btn" class="btn">开启自动备份</button>
         <button id="cloud-sync-btn" class="btn">立即同步</button>
-        <button id="cloud-restore-btn" class="btn">从云端恢复</button>
-        <button id="cloud-off-btn" class="btn">关闭</button>
+        <button id="cloud-restore-btn" class="btn secondary">从云端恢复</button>
+        <button id="cloud-off-btn" class="btn ghost">关闭自动备份</button>
       </div>
       <div id="cloud-result"></div>
     </div>
 
+    <details class="fold">
+      <summary>导入单词</summary>
+      <p class="import-hint">
+        第一行可写词书名（四级 / 六级 / 雅思 / 汽车出口商务），后面每行「单词,释义」。<br>
+        不写第一行则导入到下方选中的词书。例如：<br>
+        六级<br>
+        abandon,放弃<br>
+        abrupt,突然的
+      </p>
+      <div class="import-book-row">
+        <label for="import-book">导入到词书：</label>
+        <select id="import-book">
+          <option value="cet4">四级</option>
+          <option value="cet6">六级</option>
+          <option value="ielts">雅思</option>
+          <option value="business">汽车出口商务</option>
+        </select>
+      </div>
+      <textarea id="import-text" placeholder="在这里粘贴单词列表…"></textarea>
+      <button id="import-btn" class="btn">导入</button>
+      <div id="import-result"></div>
+    </details>
+
+    <details class="fold">
+      <summary>手动备份与恢复点</summary>
     <div class="backup-section">
-      <h3 class="backup-title">数据备份（防丢失）</h3>
       <p class="import-hint">已开启云端自动备份的话，进度会自动上传到你的私有仓库，这里不用再手动导出。下面是额外保险：也可以导出一份备份文件存到手机文件/网盘。</p>
       <p class="import-hint" id="backup-hint"></p>
       <div class="backup-actions">
         <button id="export-btn" class="btn">导出并下载备份</button>
-        <button id="copy-backup-btn" class="btn">复制备份内容</button>
+        <button id="copy-backup-btn" class="btn secondary">复制备份内容</button>
       </div>
       <textarea id="backup-text" placeholder="点「导出我的数据」后内容会出现在这里；恢复时把之前保存的内容粘贴到这里…"></textarea>
-      <button id="import-backup-btn" class="btn">恢复数据</button>
+      <button id="import-backup-btn" class="btn secondary">恢复数据</button>
       <div class="backup-actions">
-        <button id="restore-file-btn" class="btn">从备份文件恢复</button>
+        <button id="restore-file-btn" class="btn secondary">从备份文件恢复</button>
       </div>
       <input type="file" id="restore-file-input" accept=".json,.txt,application/json,text/plain" style="display:none;">
       <p class="import-hint" id="data-safety-status" style="margin-top:14px;"></p>
@@ -1085,6 +1119,7 @@
       <div id="backup-result"></div>
       <p class="app-version" id="app-version"></p>
     </div>
+    </details>
   </main>
 
   <!-- 易错词 -->
@@ -1097,6 +1132,10 @@
   <main id="view-mine" class="view">
     <div class="page-title">我的</div>
     <div class="page-sub" id="mine-sub">—</div>
+    <div class="today-chart-card">
+      <div class="today-chart-title">最近 14 天学习量</div>
+      <div class="stat-chart" id="stat-chart"></div>
+    </div>
     <div class="book-stats" id="book-stats"></div>
     <button class="menu-row" data-goto="learned"><span>已学单词</span><small id="mine-learned-count"></small></button>
     <button class="menu-row" data-goto="import"><span>导入与备份</span><small>防数据丢失</small></button>
@@ -1115,16 +1154,16 @@
   </main>
 
   <nav class="tabs">
-    <button data-view="today" class="active">今日</button>
-    <button data-view="words">词库</button>
-    <button data-view="hard">易错</button>
-    <button data-view="mine">我的</button>
+    <button data-view="today" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>今日</button>
+    <button data-view="words"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>词库</button>
+    <button data-view="hard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>易错</button>
+    <button data-view="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.9"></script>
+<script src="wordlist.js?v=2026.12.25.10"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.9';
+  var APP_VERSION = '2026.12.25.10';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2223,11 +2262,13 @@
     if (!el) return;
     var cfg = cloudConfig();
     if (!cfg || !cfg.token) {
-      el.textContent = '当前状态：未开启（进度只存在这台手机上）';
+      el.textContent = '未开启，进度只存在这台手机上';
+      el.classList.remove('on');
       return;
     }
+    el.classList.add('on');
     var last = cfg.lastSyncAt ? new Date(cfg.lastSyncAt).toLocaleString('zh-CN') : '尚未同步';
-    el.textContent = '当前状态：已开启自动备份 · 上次同步 ' + last + (cfg.lastLearned != null ? ' · 云端已学 ' + cfg.lastLearned + ' 词' : '');
+    el.textContent = '已开启 · 上次同步 ' + last + (cfg.lastLearned != null ? ' · 云端已学 ' + cfg.lastLearned + ' 词' : '');
   }
   function scheduleCloudSync(compact) {
     var cfg = cloudConfig();
@@ -2588,6 +2629,8 @@
     var p = learnProgress();
     document.getElementById('learn-progress').textContent =
       '今日新词 已学 ' + p.done + ' / 目标 ' + p.goal;
+    var lpf = document.getElementById('learn-progress-fill');
+    if (lpf) lpf.style.width = (p.goal > 0 ? Math.min(100, Math.round(p.done / p.goal * 100)) : 0) + '%';
     document.getElementById('daily-goal-input').value = appData.settings.dailyGoal;
     document.getElementById('mastery-input').value = appData.settings.masteryCount;
 
@@ -2780,6 +2823,8 @@
     var s = reviewStats();
     document.getElementById('review-progress').textContent =
       '今日待复习 ' + s.due + ' 个，已完成 ' + s.done + ' 个';
+    var rpf = document.getElementById('review-progress-fill');
+    if (rpf) rpf.style.width = (reviewQueue.length > 0 ? Math.min(100, Math.round(reviewIndex / reviewQueue.length * 100)) : 100) + '%';
     var main = document.getElementById('review-main');
     var empty = document.getElementById('review-empty');
     var inner = document.getElementById('review-card-inner');
@@ -2961,8 +3006,14 @@
     var due = dueCountAt(Date.now());
     var tomorrowEnd = addDays(startOfToday(), 2) - 1;
     var tomorrow = Math.max(0, dueCountAt(tomorrowEnd) - due);
+    var hour = new Date().getHours();
+    var greet = hour < 6 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
+    document.getElementById('today-title').textContent =
+      greet + (due > 0 ? '，今天先复习' : '，今天学新词');
+    var cloudCfg0 = cloudConfig();
     document.getElementById('today-sub').textContent =
-      '连续学习 ' + overall.streak + ' 天 · 已学 ' + overall.totalLearned + ' 词';
+      '连续学习 ' + overall.streak + ' 天 · 已学 ' + overall.totalLearned + ' 词' +
+      (cloudCfg0 && cloudCfg0.token ? ' · 云端已同步' : '');
     document.getElementById('today-learn-num').textContent = p.done + ' / ' + p.goal;
     document.getElementById('today-learn-bar').style.width =
       (p.goal > 0 ? Math.min(100, Math.round(p.done / p.goal * 100)) : 0) + '%';
