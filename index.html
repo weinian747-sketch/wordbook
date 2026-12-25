@@ -616,6 +616,9 @@
   }
   .word-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .word-item-word { font-size: 20px; font-weight: 600; }
+  .word-item-word.speakable { cursor: pointer; }
+  .word-item-word.speakable:active { color: var(--primary); }
+  .speak-icon { font-size: 14px; vertical-align: 2px; }
   .word-item-meaning { font-size: 15px; color: var(--muted); }
   .word-item-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .word-item-del {
@@ -1168,10 +1171,10 @@
     <button data-view="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.12"></script>
+<script src="wordlist.js?v=2026.12.25.13"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.12';
+  var APP_VERSION = '2026.12.25.13';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -3210,7 +3213,7 @@
       return '<div class="word-item">' +
         '<div class="word-item-main">' +
           '<div class="word-item-head">' +
-            '<span class="word-item-word">' + esc(w.word) + '</span>' +
+            '<span class="word-item-word speakable" data-speak="' + esc(w.word) + '" title="点击发音">' + esc(w.word) + ' <span class="speak-icon">🔊</span></span>' +
             bookTagsHtml(w.book) +
           '</div>' +
           '<span class="word-item-meaning">' + esc(w.meaning) + '</span>' +
@@ -3257,7 +3260,7 @@
       return '<div class="word-item">' +
         '<div class="word-item-main">' +
           '<div class="word-item-head">' +
-            '<span class="word-item-word">' + esc(w.word) + '</span>' +
+            '<span class="word-item-word speakable" data-speak="' + esc(w.word) + '" title="点击发音">' + esc(w.word) + ' <span class="speak-icon">🔊</span></span>' +
             bookTagsHtml(w.book) +
           '</div>' +
           '<span class="word-item-meaning">' + esc(w.meaning) + '</span>' +
@@ -3297,6 +3300,13 @@
     renderReview();
     renderStats();
   }
+
+  ['word-list', 'learned-list', 'hard-list'].forEach(function (listId) {
+    document.getElementById(listId).addEventListener('click', function (e) {
+      var sp = e.target.closest('.speakable');
+      if (sp && sp.dataset.speak) speak(sp.dataset.speak);
+    });
+  });
 
   document.getElementById('word-list').addEventListener('click', function (e) {
     var btn = e.target.closest('.word-item-del');
@@ -3798,7 +3808,7 @@
     list.innerHTML = hardWords.map(function (w) {
       return '<div class="word-item">' +
         '<div class="word-item-main">' +
-          '<div class="word-item-head"><span class="word-item-word">' + esc(w.word) + '</span>' +
+          '<div class="word-item-head"><span class="word-item-word speakable" data-speak="' + esc(w.word) + '" title="点击发音">' + esc(w.word) + ' <span class="speak-icon">🔊</span></span>' +
           (w.phonetic ? '<span style="color:var(--muted);font-size:13px;">' + esc(w.phonetic) + '</span>' : '') +
           '</div>' +
           '<div class="word-item-meaning">' + esc(w.meaning).replace(/\n/g, '<br>') + '</div>' +
