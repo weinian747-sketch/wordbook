@@ -8,10 +8,23 @@
   :root {
     --primary: #2563eb;
     --primary-dark: #1d4ed8;
-    --bg: #ffffff;
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --surface-muted: #f3f4f6;
     --text: #1f2937;
     --muted: #6b7280;
     --border: #e5e7eb;
+    --word-size: 42px;
+  }
+  body.dark {
+    --primary: #3b82f6;
+    --primary-dark: #2563eb;
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-muted: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #334155;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
@@ -58,7 +71,7 @@
   }
   .focus-btn {
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     color: var(--muted);
     border-radius: 999px;
     padding: 6px 14px;
@@ -82,7 +95,7 @@
     padding: 10px;
     font-size: 16px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     border-radius: 10px;
     cursor: pointer;
     color: var(--muted);
@@ -99,7 +112,7 @@
     flex-shrink: 0;
     display: flex;
     border-top: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
   nav.tabs button {
@@ -161,7 +174,7 @@
   }
   .filter-btn {
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     color: var(--muted);
     border-radius: 999px;
     padding: 5px 12px;
@@ -203,6 +216,8 @@
     color: var(--muted);
   }
   .setting-row input {
+    background: var(--surface);
+    color: var(--text);
     width: 72px;
     padding: 8px;
     font-size: 16px;
@@ -221,7 +236,7 @@
     font-size: 16px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: #fff;
+    background: var(--surface);
     color: var(--text);
   }
   .word-search:focus { outline: none; border-color: var(--primary); }
@@ -232,7 +247,7 @@
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: #fff;
+    background: var(--surface);
     color: var(--primary);
     font-size: 15px;
     cursor: pointer;
@@ -262,7 +277,7 @@
     border: none;
     border-radius: 8px;
     padding: 8px 12px;
-    background: #fff;
+    background: var(--surface);
     color: var(--primary);
     font-size: 14px;
     font-weight: 600;
@@ -339,7 +354,7 @@
     font-size: 13px;
     margin-top: 14px;
     padding: 4px 16px;
-    background: #f8fafc;
+    background: var(--surface-muted);
     border: 1px solid var(--border);
     border-radius: 999px;
   }
@@ -355,7 +370,7 @@
     padding: 8px 0;
     font-size: 15px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     color: var(--muted);
     border-radius: 10px;
     cursor: pointer;
@@ -434,13 +449,13 @@
     padding: 14px;
     font-size: 16px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     border-radius: 10px;
     cursor: pointer;
     text-align: left;
     word-break: break-word;
   }
-  .quiz-option:active { background: #f3f4f6; }
+  .quiz-option:active { background: var(--surface-muted); }
   .quiz-option.right { background: #dcfce7; border-color: #16a34a; }
   .quiz-option.wrong { background: #fee2e2; border-color: #dc2626; }
   .quiz-result {
@@ -475,7 +490,7 @@
     gap: 12px;
     border: 1px solid var(--border);
     border-radius: 16px;
-    background: #fff;
+    background: var(--surface);
     box-shadow: 0 4px 24px rgba(0,0,0,0.06);
     padding: 24px;
   }
@@ -546,8 +561,8 @@
   }
   .act.know { background: var(--primary); color: #fff; }
   .act.know:active { background: var(--primary-dark); }
-  .act.dont { background: #f3f4f6; color: var(--text); }
-  .act.dont:active { background: #e5e7eb; }
+  .act.dont { background: var(--surface-muted); color: var(--text); }
+  .act.dont:active { background: var(--border); }
 
   .study-empty {
     text-align: center;
@@ -568,12 +583,12 @@
     font-size: 16px;
     font-weight: 600;
     border: 1px solid var(--primary);
-    background: #fff;
+    background: var(--surface);
     color: var(--primary);
     border-radius: 10px;
     cursor: pointer;
   }
-  .more-btn:active { background: #eff6ff; }
+  .more-btn:active { background: var(--surface-muted); }
 
   /* 词库列表 */
   .word-item {
@@ -597,7 +612,7 @@
   .word-item-del {
     flex-shrink: 0;
     border: 1px solid #fca5a5;
-    background: #fff;
+    background: var(--surface);
     color: #dc2626;
     border-radius: 8px;
     padding: 8px 14px;
@@ -608,7 +623,7 @@
 
   /* 词书统计 */
   .book-stats {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 14px 16px;
@@ -632,7 +647,7 @@
   .book-stat-nums { font-size: 12px; color: var(--muted); }
   .book-stat-bar {
     height: 8px;
-    background: #f3f4f6;
+    background: var(--surface-muted);
     border-radius: 4px;
     overflow: hidden;
   }
@@ -670,7 +685,8 @@
     border-radius: 8px;
     font-size: 14px;
     font-family: inherit;
-    background: #fff;
+    background: var(--surface);
+    color: var(--text);
   }
   #import-text {
     width: 100%;
@@ -734,15 +750,67 @@
   #backup-result.ok { color: #16a34a; }
   #backup-result.err { color: #dc2626; }
 
+  /* 今日页 / 我的页 / 设置面板 */
+  .page-title { font-size: 24px; font-weight: 700; margin: 4px 0 4px; }
+  .page-sub { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+  .task-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .task-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .task-name { font-size: 17px; font-weight: 600; }
+  .task-num { font-size: 24px; font-weight: 700; color: var(--primary); }
+  .task-sub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .progress-bar { height: 8px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; margin: 14px 0; }
+  .progress-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width .3s; }
+  .task-btn {
+    display: block; width: 100%; padding: 13px; border: none; border-radius: 11px;
+    background: var(--primary); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .task-btn.secondary { background: var(--surface-muted); color: var(--text); }
+  .today-chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px 8px; margin-bottom: 14px; }
+  .today-chart-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .menu-row {
+    display: flex; justify-content: space-between; align-items: center; width: 100%;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px 18px; margin-bottom: 10px; font-size: 16px; color: var(--text); cursor: pointer; text-align: left;
+  }
+  .menu-row small { color: var(--muted); font-size: 13px; }
+  .seg-row { display: flex; gap: 8px; margin: 4px 0 14px; }
+  .seg-btn {
+    flex: 1; padding: 9px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted); font-size: 14px; cursor: pointer;
+  }
+  .seg-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+  .back-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .back-btn, .settings-btn {
+    border: none; background: none; color: var(--primary); font-size: 15px; cursor: pointer; padding: 6px 2px;
+  }
+  .settings-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 16px 4px; margin-bottom: 12px;
+  }
+  .settings-panel .setting-row { flex-wrap: wrap; }
+  textarea, select, input { color: var(--text); }
+  #import-text, #backup-text { background: var(--surface); }
+  .spell-row input { background: var(--surface); color: var(--text); }
+  .card-word { font-size: var(--word-size); }
+  body.dark .quiz-option.right { background: #14532d; }
+  body.dark .quiz-option.wrong { background: #7f1d1d; }
+  body.dark .save-warning { background: #7f1d1d; color: #fecaca; border-color: #991b1b; }
+
   /* 移动端适配 */
   @media (max-width: 480px) {
     .title { font-size: 24px; }
-    .card-word { font-size: 34px; }
+    .card-word { font-size: calc(var(--word-size) - 8px); }
     .card-meaning { font-size: 16px; }
     .act { font-size: 16px; padding: 14px; }
     .speak-btn { font-size: 20px; }
     .card.rev .card-front .card-word { font-size: 16px; }
-    .card.rev .card-back .card-meaning { font-size: 34px; }
+    .card.rev .card-back .card-meaning { font-size: calc(var(--word-size) - 8px); }
   }
 
   /* 矮屏：隐藏折线图，把空间留给卡片和按钮 */
@@ -751,12 +819,12 @@
   }
 
   /* 专注模式：隐藏非学习元素，只留卡片和进度 */
-  body.focus header .top-tabs { display: none; }
+  body.focus .back-row { display: none; }
   body.focus header .mini-stats { display: none; }
   body.focus nav.tabs { display: none; }
-  body.focus #view-study .book-filter { display: none; }
-  body.focus #view-study .setting-row { display: none; }
-  body.focus #view-study .stat-chart { display: none; }
+  body.focus .settings-panel { display: none; }
+
+
 </style>
 </head>
 <body>
@@ -765,27 +833,51 @@
       <div class="title">背单词</div>
       <div class="title-right">
         <div class="mini-stats" id="mini-stats">累计 <b>0</b> · 连续 <b>0</b> 天</div>
+        <button id="theme-btn" class="focus-btn" title="深色模式">深色</button>
         <button id="focus-btn" class="focus-btn" title="专注模式（Esc 退出）">专注</button>
       </div>
     </div>
-    <nav class="top-tabs">
-      <button data-view="study" class="active">学习</button>
-      <button data-view="review">复习 <span class="nav-badge" id="review-badge" style="display:none;"></span></button>
-    </nav>
   </header>
 
-  <!-- 学习页：只出新词 -->
-  <main id="view-study" class="view active">
-    <div class="book-filter" id="learn-filter"></div>
-    <div class="setting-row">
-      <label for="daily-goal-input">每日新词数量</label>
-      <input type="number" id="daily-goal-input" min="1" max="500" value="20">
-      <span>个</span>
-      <label for="mastery-input" style="margin-left:14px;">每方向答对</label>
-      <input type="number" id="mastery-input" min="1" max="10" value="3">
-      <span>次</span>
+  <!-- 今日页 -->
+  <main id="view-today" class="view active">
+    <div class="page-title">今天学什么</div>
+    <div class="page-sub" id="today-sub">—</div>
+    <div class="task-card">
+      <div class="task-head"><span class="task-name">新词</span><span class="task-num" id="today-learn-num">0 / 20</span></div>
+      <div class="progress-bar"><div class="progress-fill" id="today-learn-bar" style="width:0%"></div></div>
+      <button class="task-btn" id="today-start-learn">开始学新词</button>
     </div>
-    <div class="stat-chart" id="stat-chart"></div>
+    <div class="task-card">
+      <div class="task-head"><span class="task-name">待复习</span><span class="task-num" id="today-review-num">0</span></div>
+      <div class="task-sub" id="today-review-sub">—</div>
+      <div style="height:12px"></div>
+      <button class="task-btn secondary" id="today-start-review">开始复习</button>
+    </div>
+    <div class="today-chart-card">
+      <div class="today-chart-title">最近 14 天学习量</div>
+      <div class="stat-chart" id="stat-chart"></div>
+    </div>
+    <p class="import-hint" id="today-backup-hint"></p>
+  </main>
+
+  <!-- 学习页：只出新词 -->
+  <main id="view-study" class="view">
+    <div class="back-row">
+      <button class="back-btn" data-goto="today">‹ 今日</button>
+      <button class="settings-btn" id="learn-settings-btn">设置</button>
+    </div>
+    <div class="settings-panel" id="learn-settings" style="display:none;">
+      <div class="book-filter" id="learn-filter"></div>
+      <div class="setting-row">
+        <label for="daily-goal-input">每日新词数量</label>
+        <input type="number" id="daily-goal-input" min="1" max="500" value="20">
+        <span>个</span>
+        <label for="mastery-input" style="margin-left:14px;">每方向答对</label>
+        <input type="number" id="mastery-input" min="1" max="10" value="3">
+        <span>次</span>
+      </div>
+    </div>
     <div id="learn-main" class="study-body">
       <div class="mode-row" id="learn-mode-row">
         <button class="mode-btn active" data-mode="flip">翻卡</button>
@@ -835,8 +927,19 @@
 
   <!-- 复习页：只出到期词 -->
   <main id="view-review" class="view">
-    <div class="book-filter" id="review-filter"></div>
+    <div class="back-row">
+      <button class="back-btn" data-goto="today">‹ 今日</button>
+      <button class="settings-btn" id="review-settings-btn">设置</button>
+    </div>
+    <div class="settings-panel" id="review-settings" style="display:none;">
+      <div class="book-filter" id="review-filter"></div>
+    </div>
     <div id="review-main" class="study-body">
+      <div class="mode-row" id="review-mode-row">
+        <button class="mode-btn active" data-mode="flip">翻卡</button>
+        <button class="mode-btn" data-mode="spell">拼写</button>
+        <button class="mode-btn" data-mode="quiz">测验</button>
+      </div>
       <div class="study-top">
         <span class="progress" id="review-progress">—</span>
         <button class="star-btn" id="review-star" title="标记为易错">☆</button>
@@ -856,6 +959,19 @@
           </div>
         </div>
       </div>
+      <div class="spell-box" id="review-spell" style="display:none;">
+        <div class="spell-meaning" id="review-spell-meaning"></div>
+        <div class="spell-row">
+          <input type="text" id="review-spell-input" placeholder="输入英文单词" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="btn spell-btn" id="review-spell-btn">确认</button>
+        </div>
+        <div class="spell-result" id="review-spell-result"></div>
+      </div>
+      <div class="quiz-box" id="review-quiz" style="display:none;">
+        <div class="quiz-question" id="review-quiz-question"></div>
+        <div class="quiz-options" id="review-quiz-options"></div>
+        <div class="quiz-result" id="review-quiz-result"></div>
+      </div>
       <div class="actions" id="review-actions">
         <button class="act know" id="review-know">认识</button>
         <button class="act dont" id="review-dont">不认识</button>
@@ -868,7 +984,6 @@
   <main id="view-words" class="view">
     <div class="book-filter" id="word-filter"></div>
     <input class="word-search" id="word-search" type="search" placeholder="搜索英文或中文释义" autocomplete="off">
-    <div class="book-stats" id="book-stats"></div>
     <div class="list-count" id="word-list-count"></div>
     <div id="word-list"></div>
     <button class="list-more" id="word-list-more" style="display:none;">显示更多</button>
@@ -877,12 +992,16 @@
 
   <!-- 已学单词 -->
   <main id="view-learned" class="view">
+    <div class="back-row"><button class="back-btn" data-goto="mine">‹ 我的</button></div>
+    <div class="page-title">已学单词</div>
     <div id="learned-list"></div>
     <div id="learned-empty" style="display:none;">还没有学过的单词，去「学习」页开始吧</div>
   </main>
 
   <!-- 导入 -->
   <main id="view-import" class="view">
+    <div class="back-row"><button class="back-btn" data-goto="mine">‹ 我的</button></div>
+    <div class="page-title">导入与备份</div>
     <p class="import-hint">
       第一行可写词书名（四级 / 六级 / 雅思 / 汽车出口商务），后面每行「单词,释义」。<br>
       不写第一行则导入到下方选中的词书。例如：<br>
@@ -924,17 +1043,38 @@
     <div id="hard-empty" style="display:none;">还没有标记易错的词，学习时点 ☆ 标记</div>
   </main>
 
+  <!-- 我的 -->
+  <main id="view-mine" class="view">
+    <div class="page-title">我的</div>
+    <div class="page-sub" id="mine-sub">—</div>
+    <div class="book-stats" id="book-stats"></div>
+    <button class="menu-row" data-goto="learned"><span>已学单词</span><small id="mine-learned-count"></small></button>
+    <button class="menu-row" data-goto="import"><span>导入与备份</span><small>防数据丢失</small></button>
+    <div class="page-sub" style="margin:18px 0 8px;">外观</div>
+    <div class="seg-row" id="theme-row">
+      <button class="seg-btn" data-theme="light">浅色</button>
+      <button class="seg-btn" data-theme="dark">深色</button>
+      <button class="seg-btn" data-theme="auto">跟随系统</button>
+    </div>
+    <div class="page-sub" style="margin:4px 0 8px;">单词字号</div>
+    <div class="seg-row" id="font-row">
+      <button class="seg-btn" data-font="36">小</button>
+      <button class="seg-btn" data-font="42">中</button>
+      <button class="seg-btn" data-font="50">大</button>
+    </div>
+  </main>
+
   <nav class="tabs">
-    <button data-view="words" class="active">词库</button>
-    <button data-view="learned">已学</button>
+    <button data-view="today" class="active">今日</button>
+    <button data-view="words">词库</button>
     <button data-view="hard">易错</button>
-    <button data-view="import">导入</button>
+    <button data-view="mine">我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.2"></script>
+<script src="wordlist.js?v=2026.12.25.3"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.2';
+  var APP_VERSION = '2026.12.25.3';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -1701,6 +1841,7 @@
     var counts = bookCounts();
     var html = '<button class="filter-btn' + (f === 'all' ? ' active' : '') + '" data-book="all">全部 ' + counts.all + '</button>';
     BOOK_DEFS.forEach(function (b) {
+      if (!counts[b.key] && f !== b.key) return; // 空词书先隐藏
       html += '<button class="filter-btn' + (f === b.key ? ' active' : '') + '" data-book="' + b.key + '">' + esc(b.name) + ' ' + counts[b.key] + '</button>';
     });
     el.innerHTML = html;
@@ -1734,7 +1875,7 @@
   function defaultData() {
     return {
       words: [],
-      settings: { dailyGoal: 20, masteryCount: 3, practiceMode: 'flip', bookFilter: 'all', wordFilter: 'all' },
+      settings: { dailyGoal: 20, masteryCount: 3, practiceMode: 'flip', reviewMode: 'flip', theme: 'auto', fontSize: 42, bookFilter: 'all', wordFilter: 'all' },
       learn: { date: '', goal: 0, queue: [] },
       activity: {},
       deleted: [],
@@ -1764,6 +1905,9 @@
     if (typeof data.settings.wordFilter !== 'string') data.settings.wordFilter = 'all';
     if (typeof data.settings.masteryCount !== 'number' || data.settings.masteryCount < 1) data.settings.masteryCount = 3;
     if (typeof data.settings.practiceMode !== 'string') data.settings.practiceMode = 'flip';
+    if (typeof data.settings.reviewMode !== 'string') data.settings.reviewMode = 'flip';
+    if (typeof data.settings.theme !== 'string') data.settings.theme = 'auto';
+    if (typeof data.settings.fontSize !== 'number') data.settings.fontSize = 42;
     if (!data.learn) {
       data.learn = { date: '', goal: 0, queue: [] };
     }
@@ -2230,6 +2374,8 @@
   // ============ 复习页：只出到期词 ============
   var reviewQueue = [];
   var reviewIndex = 0;
+  var reviewDir = 'en';
+  var reviewBusy = false;
 
   function buildReviewQueue() {
     var now = Date.now();
@@ -2239,6 +2385,17 @@
     due.sort(function (a, b) { return a.nextReview - b.nextReview; });
     reviewQueue = due.map(function (w) { return w.id; });
     reviewIndex = 0;
+    reviewBusy = false;
+    reviewDir = Math.random() < 0.5 ? 'en' : 'cn';
+  }
+  function setReviewModeUI(mode) {
+    document.getElementById('review-card').style.display = (mode === 'flip') ? 'block' : 'none';
+    document.getElementById('review-spell').style.display = (mode === 'spell') ? 'flex' : 'none';
+    document.getElementById('review-quiz').style.display = (mode === 'quiz') ? 'flex' : 'none';
+    document.getElementById('review-actions').style.display = (mode === 'flip') ? '' : 'none';
+    document.querySelectorAll('#review-mode-row .mode-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
   }
 
   function reviewStats() {
@@ -2255,27 +2412,49 @@
     var s = reviewStats();
     document.getElementById('review-progress').textContent =
       '今日待复习 ' + s.due + ' 个，已完成 ' + s.done + ' 个';
-
     var main = document.getElementById('review-main');
     var empty = document.getElementById('review-empty');
     var inner = document.getElementById('review-card-inner');
     var actions = document.getElementById('review-actions');
-
     if (reviewIndex >= reviewQueue.length) {
       main.style.display = 'none';
       empty.style.display = 'block';
+      empty.innerHTML = '今天的复习完成了 🎉<br><span class="sub">回今日页看看新词任务</span>';
       return;
     }
     var w = findWord(reviewQueue[reviewIndex]);
-    if (!w) {
-      reviewIndex++;
-      renderReview();
-      return;
-    }
+    if (!w) { reviewIndex++; renderReview(); return; }
     main.style.display = 'flex';
     empty.style.display = 'none';
     renderReviewStar();
-    var dir = Math.random() < 0.5 ? 'en' : 'cn';
+    var mode = appData.settings.reviewMode || 'flip';
+    setReviewModeUI(mode);
+    var dir = reviewDir;
+    if (mode === 'spell') {
+      document.getElementById('review-spell-meaning').textContent = shortMeaning(w.meaning);
+      var input = document.getElementById('review-spell-input');
+      input.value = ''; input.disabled = false;
+      document.getElementById('review-spell-btn').disabled = false;
+      var sr = document.getElementById('review-spell-result');
+      sr.textContent = ''; sr.className = '';
+      input.focus();
+      return;
+    }
+    if (mode === 'quiz') {
+      document.getElementById('review-quiz-question').textContent = dir === 'en' ? w.word : shortMeaning(w.meaning);
+      var optBox = document.getElementById('review-quiz-options');
+      optBox.innerHTML = '';
+      buildQuizOptions(w, dir).forEach(function (o) {
+        var b = document.createElement('button');
+        b.className = 'quiz-option';
+        b.textContent = o.text;
+        b.dataset.right = o.right ? '1' : '0';
+        optBox.appendChild(b);
+      });
+      var qr = document.getElementById('review-quiz-result');
+      qr.textContent = ''; qr.className = '';
+      return;
+    }
     document.getElementById('review-card-word').textContent = dir === 'en' ? w.word : w.meaning;
     document.getElementById('review-card-meaning').textContent = dir === 'en' ? w.meaning : w.word;
     document.getElementById('review-card-phonetic').textContent = dir === 'en' ? (w.phonetic || '') : '';
@@ -2291,8 +2470,10 @@
   }
 
   function reviewAnswer(know) {
+    if (reviewBusy) return;
     var w = findWord(reviewQueue[reviewIndex]);
     if (!w) return;
+    reviewBusy = true;
     if (know) {
       w.stage = Math.min(w.stage + 1, 5);
       w.nextReview = addDays(startOfToday(), INTERVALS[w.stage]);
@@ -2306,8 +2487,10 @@
       reviewQueue.push(w.id); // 移到队尾，当天再出现
       reviewIndex++;
     }
+    reviewDir = Math.random() < 0.5 ? 'en' : 'cn';
     recordActivity();
     saveData(appData);
+    reviewBusy = false;
     renderReview();
     renderStats();
   }
@@ -2343,6 +2526,58 @@
     el.style.display = due > 0 ? 'inline-block' : 'none';
   }
 
+  function dueCountAt(ts) {
+    return appData.words.filter(function (w) {
+      return w.stage > 0 && w.nextReview <= ts && wordInFilter(w);
+    }).length;
+  }
+  function renderToday() {
+    if (!document.getElementById('today-sub')) return;
+    ensureLearnQueue();
+    var overall = calcOverallStats();
+    var p = learnProgress();
+    var due = dueCountAt(Date.now());
+    var tomorrowEnd = addDays(startOfToday(), 2) - 1;
+    var tomorrow = Math.max(0, dueCountAt(tomorrowEnd) - due);
+    document.getElementById('today-sub').textContent =
+      '连续学习 ' + overall.streak + ' 天 · 已学 ' + overall.totalLearned + ' 词';
+    document.getElementById('today-learn-num').textContent = p.done + ' / ' + p.goal;
+    document.getElementById('today-learn-bar').style.width =
+      (p.goal > 0 ? Math.min(100, Math.round(p.done / p.goal * 100)) : 0) + '%';
+    document.getElementById('today-start-learn').textContent =
+      p.goal > 0 && p.done >= p.goal ? '今日新词已完成，再学一点' : '开始学新词';
+    document.getElementById('today-review-num').textContent = due;
+    document.getElementById('today-review-sub').textContent =
+      due > 0 ? ('明天还有 ' + tomorrow + ' 个到期') : ('今天没有待复习，明天有 ' + tomorrow + ' 个到期');
+    document.getElementById('today-start-review').textContent = due > 0 ? '开始复习' : '暂无待复习';
+    var hint = document.getElementById('today-backup-hint');
+    var last = appData.settings.lastBackupAt || '';
+    if (overall.totalLearned > 0 && !last) hint.textContent = '⚠️ 还没有导出过备份，去「我的 → 导入与备份」保存一次更安心。';
+    else if (last && Math.floor((startOfToday() - new Date(last + 'T00:00:00').getTime()) / 86400000) >= 7) {
+      hint.textContent = '⚠️ 上次备份是 ' + last + '，建议重新导出一次。';
+    } else hint.textContent = '';
+    var mineSub = document.getElementById('mine-sub');
+    if (mineSub) mineSub.textContent = '已学 ' + overall.totalLearned + ' 词 · 连续 ' + overall.streak + ' 天 · 易错 ' + appData.hardWords.length + ' 词';
+    var mlc = document.getElementById('mine-learned-count');
+    if (mlc) mlc.textContent = overall.totalLearned + ' 词 ›';
+  }
+  function applyTheme() {
+    var theme = appData.settings.theme || 'auto';
+    var dark = theme === 'dark' ||
+      (theme === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.body.classList.toggle('dark', dark);
+    var btn = document.getElementById('theme-btn');
+    if (btn) btn.textContent = dark ? '浅色' : '深色';
+    document.querySelectorAll('#theme-row .seg-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.theme === theme);
+    });
+    var size = appData.settings.fontSize || 42;
+    document.documentElement.style.setProperty('--word-size', size + 'px');
+    document.querySelectorAll('#font-row .seg-btn').forEach(function (b) {
+      b.classList.toggle('active', parseInt(b.dataset.font, 10) === size);
+    });
+  }
+
   function renderStats() {
     var s = calcOverallStats();
     document.getElementById('mini-stats').innerHTML =
@@ -2350,6 +2585,7 @@
     renderChart();
     renderBookStats();
     updateReviewBadge();
+    renderToday();
   }
 
   function renderChart() {
@@ -2397,6 +2633,7 @@
           if (w.stage > 0 && w.nextReview <= now) due++;
         }
       });
+      if (!total) return;
       var pct = total > 0 ? Math.round(learned / total * 100) : 0;
       html += '<div class="book-stat-row">' +
         '<div class="book-stat-head">' +
@@ -3001,21 +3238,20 @@
   });
 
   function switchView(name) {
-    // 顶部 tab 高亮
-    document.querySelectorAll('nav.top-tabs button').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.view === name);
-    });
-    // 底部 tab 高亮
+    var navName = name;
+    if (name === 'study' || name === 'review') navName = 'today';
+    if (name === 'learned' || name === 'import') navName = 'mine';
     document.querySelectorAll('nav.tabs button').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.view === name);
+      b.classList.toggle('active', b.dataset.view === navName);
     });
-    // 内容
     document.querySelectorAll('main.view').forEach(function (v) {
       v.classList.remove('active');
     });
     document.getElementById('view-' + name).classList.add('active');
-
-    if (name === 'study') {
+    if (name === 'today') {
+      renderToday();
+      renderChart();
+    } else if (name === 'study') {
       ensureLearnQueue();
       renderLearn();
     } else if (name === 'review') {
@@ -3023,20 +3259,119 @@
       renderReview();
     } else if (name === 'words') {
       renderWordList();
-      renderBookStats();
     } else if (name === 'learned') {
       renderLearned();
     } else if (name === 'hard') {
       renderHardWords();
     } else if (name === 'import') {
       renderBackupHint();
+    } else if (name === 'mine') {
+      renderToday();
+      renderBookStats();
+      applyTheme();
     }
   }
 
-  document.querySelectorAll('nav.top-tabs button, nav.tabs button').forEach(function (btn) {
+  document.querySelectorAll('nav.tabs button').forEach(function (btn) {
     btn.addEventListener('click', function () {
       switchView(btn.dataset.view);
     });
+  });
+  document.querySelectorAll('[data-goto]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      switchView(btn.dataset.goto);
+    });
+  });
+  document.getElementById('today-start-learn').addEventListener('click', function () { switchView('study'); });
+  document.getElementById('today-start-review').addEventListener('click', function () { switchView('review'); });
+  document.getElementById('learn-settings-btn').addEventListener('click', function () {
+    var el = document.getElementById('learn-settings');
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  });
+  document.getElementById('review-settings-btn').addEventListener('click', function () {
+    var el = document.getElementById('review-settings');
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  });
+  document.getElementById('theme-btn').addEventListener('click', function () {
+    appData.settings.theme = document.body.classList.contains('dark') ? 'light' : 'dark';
+    saveData(appData);
+    applyTheme();
+  });
+  document.querySelectorAll('#theme-row .seg-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      appData.settings.theme = btn.dataset.theme;
+      saveData(appData);
+      applyTheme();
+    });
+  });
+  document.querySelectorAll('#font-row .seg-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      appData.settings.fontSize = parseInt(btn.dataset.font, 10);
+      saveData(appData);
+      applyTheme();
+    });
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', function () {
+      if ((appData.settings.theme || 'auto') === 'auto') applyTheme();
+    });
+  }
+
+  // 复习模式切换 + 拼写/测验
+  document.querySelectorAll('#review-mode-row .mode-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      appData.settings.reviewMode = btn.dataset.mode;
+      saveData(appData);
+      renderReview();
+    });
+  });
+  function reviewSpellCheck() {
+    if (reviewBusy) return;
+    var w = findWord(reviewQueue[reviewIndex]);
+    if (!w) return;
+    var input = document.getElementById('review-spell-input');
+    var val = input.value.trim().toLowerCase();
+    if (!val) return;
+    var result = document.getElementById('review-spell-result');
+    if (val === w.word.toLowerCase()) {
+      result.textContent = '✓ 正确';
+      result.className = 'ok';
+      setTimeout(function () { reviewAnswer(true); }, 450);
+    } else {
+      result.textContent = '✗ 正确答案：' + w.word;
+      result.className = 'err';
+      input.disabled = true;
+      document.getElementById('review-spell-btn').disabled = true;
+      setTimeout(function () { reviewAnswer(false); }, 1500);
+    }
+  }
+  document.getElementById('review-spell-btn').addEventListener('click', reviewSpellCheck);
+  document.getElementById('review-spell-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') reviewSpellCheck();
+  });
+  document.getElementById('review-quiz-options').addEventListener('click', function (e) {
+    var btn = e.target.closest('.quiz-option');
+    if (!btn || btn.disabled || reviewBusy) return;
+    var w = findWord(reviewQueue[reviewIndex]);
+    if (!w) return;
+    var right = btn.dataset.right === '1';
+    var result = document.getElementById('review-quiz-result');
+    document.querySelectorAll('#review-quiz-options .quiz-option').forEach(function (o) {
+      o.disabled = true;
+      if (o.dataset.right === '1') o.classList.add('right');
+    });
+    if (right) {
+      btn.classList.add('right');
+      result.textContent = '✓ 正确';
+      result.className = 'ok';
+      setTimeout(function () { reviewAnswer(true); }, 450);
+    } else {
+      btn.classList.add('wrong');
+      result.textContent = '✗ 正确答案已标绿，这个词稍后会再出现';
+      result.className = 'err';
+      setTimeout(function () { reviewAnswer(false); }, 1500);
+    }
   });
 
   // 学习/复习页筛选按钮
@@ -3131,6 +3466,7 @@
 
   // ============ 初始化 ============
   var appData = loadData();
+  applyTheme();
   ensureLearnQueue();
   renderBookFilters();
   renderWordFilter();
@@ -3142,7 +3478,7 @@
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(function () {});
   }
-  switchView('study');
+  switchView('today');
 </script>
 </body>
 </html>
