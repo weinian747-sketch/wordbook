@@ -619,6 +619,29 @@
   .word-item-word.speakable { cursor: pointer; }
   .word-item-word.speakable:active { color: var(--primary); }
   .speak-icon { font-size: 14px; vertical-align: 2px; }
+  .word-popup-overlay {
+    position: fixed; inset: 0; z-index: 60; display: none;
+    align-items: center; justify-content: center; padding: 22px;
+    background: rgba(15,23,42,.45);
+  }
+  .word-popup-overlay.show { display: flex; }
+  .word-popup {
+    width: 100%; max-width: 420px; max-height: 85vh; overflow-y: auto;
+    background: var(--surface); color: var(--text); border-radius: 22px;
+    padding: 30px 24px 22px; text-align: center; position: relative;
+    box-shadow: 0 18px 50px rgba(15,23,42,.28);
+  }
+  .word-popup-close {
+    position: absolute; top: 10px; right: 12px; border: none; background: none;
+    font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; padding: 8px;
+  }
+  .word-popup-word { font-size: 40px; font-weight: 800; letter-spacing: .01em; word-break: break-word; }
+  .word-popup-phonetic { color: var(--muted); font-size: 16px; margin-top: 8px; min-height: 20px; }
+  .word-popup-tags { margin-top: 10px; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .word-popup-meaning { font-size: 19px; line-height: 1.65; margin: 20px 0 6px; white-space: pre-wrap; }
+  .word-popup-meta { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .word-popup-actions { display: flex; gap: 10px; margin-top: 22px; }
+  .word-popup-actions .btn { flex: 1; }
   .word-item-meaning { font-size: 15px; color: var(--muted); }
   .word-item-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .word-item-del {
@@ -1171,10 +1194,25 @@
     <button data-view="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>我的</button>
   </nav>
 
-<script src="wordlist.js?v=2026.12.25.13"></script>
+  <div class="word-popup-overlay" id="word-popup-overlay">
+    <div class="word-popup" role="dialog" aria-modal="true">
+      <button class="word-popup-close" id="word-popup-close" title="关闭">×</button>
+      <div class="word-popup-word" id="word-popup-word">—</div>
+      <div class="word-popup-phonetic" id="word-popup-phonetic"></div>
+      <div class="word-popup-tags" id="word-popup-tags"></div>
+      <div class="word-popup-meaning" id="word-popup-meaning"></div>
+      <div class="word-popup-meta" id="word-popup-meta"></div>
+      <div class="word-popup-actions">
+        <button class="btn" id="word-popup-speak">🔊 朗读</button>
+        <button class="btn secondary" id="word-popup-hard">☆ 标易错</button>
+      </div>
+    </div>
+  </div>
+
+<script src="wordlist.js?v=2026.12.25.14"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.25.13';
+  var APP_VERSION = '2026.12.25.14';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -3301,11 +3339,60 @@
     renderStats();
   }
 
-  ['word-list', 'learned-list', 'hard-list'].forEach(function (listId) {
+  ['learned-list', 'hard-list'].forEach(function (listId) {
     document.getElementById(listId).addEventListener('click', function (e) {
       var sp = e.target.closest('.speakable');
       if (sp && sp.dataset.speak) speak(sp.dataset.speak);
     });
+  });
+
+  // 词库点单词：弹出单独卡片
+  var popupWord = null;
+  function openWordPopup(wordText) {
+    var w = appData.words.filter(function (x) {
+      return x.word.toLowerCase() === String(wordText).toLowerCase();
+    })[0];
+    if (!w) return;
+    popupWord = w;
+    document.getElementById('word-popup-word').textContent = w.word;
+    document.getElementById('word-popup-phonetic').textContent = w.phonetic || '';
+    document.getElementById('word-popup-tags').innerHTML = bookTagsHtml(w.book);
+    document.getElementById('word-popup-meaning').textContent = w.meaning;
+    var meta;
+    if (w.stage > 0) {
+      meta = '已学 · 认识 ' + (w.knowCount || 0) + ' 次';
+      if (w.nextReview > 0) meta += ' · 下次复习 ' + formatDate(w.nextReview);
+    } else {
+      meta = '还没学';
+    }
+    if (isHard(w.word)) meta += ' · 已标易错';
+    document.getElementById('word-popup-meta').textContent = meta;
+    document.getElementById('word-popup-hard').textContent = isHard(w.word) ? '★ 已标易错' : '☆ 标易错';
+    document.getElementById('word-popup-overlay').classList.add('show');
+    speak(w.word);
+  }
+  function closeWordPopup() {
+    document.getElementById('word-popup-overlay').classList.remove('show');
+    popupWord = null;
+  }
+  document.getElementById('word-list').addEventListener('click', function (e) {
+    var sp = e.target.closest('.speakable');
+    if (sp && sp.dataset.speak) openWordPopup(sp.dataset.speak);
+  });
+  document.getElementById('word-popup-close').addEventListener('click', closeWordPopup);
+  document.getElementById('word-popup-overlay').addEventListener('click', function (e) {
+    if (e.target === this) closeWordPopup();
+  });
+  document.getElementById('word-popup-speak').addEventListener('click', function () {
+    if (popupWord) speak(popupWord.word);
+  });
+  document.getElementById('word-popup-hard').addEventListener('click', function () {
+    if (!popupWord) return;
+    toggleHard(popupWord.word);
+    this.textContent = isHard(popupWord.word) ? '★ 已标易错' : '☆ 标易错';
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeWordPopup();
   });
 
   document.getElementById('word-list').addEventListener('click', function (e) {
