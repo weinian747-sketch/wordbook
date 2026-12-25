@@ -240,6 +240,37 @@
   .list-count { color: var(--muted); font-size: 13px; margin: -4px 0 10px; }
   .backup-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .backup-actions .btn { flex: 1; min-width: 150px; }
+  .update-banner {
+    position: fixed;
+    left: 16px; right: 16px; bottom: 76px;
+    z-index: 51;
+    max-width: 688px;
+    margin: 0 auto;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 15px;
+    line-height: 1.5;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .update-banner span { flex: 1; }
+  .update-banner button {
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: #fff;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .update-banner .update-later { background: transparent; color: #fff; font-weight: 400; }
+  .app-version { color: var(--muted); font-size: 12px; margin-top: 14px; }
   .save-warning {
     position: fixed;
     left: 16px; right: 16px; bottom: 76px;
@@ -883,6 +914,7 @@
       <textarea id="backup-text" placeholder="点「导出我的数据」后内容会出现在这里；恢复时把之前保存的内容粘贴到这里…"></textarea>
       <button id="import-backup-btn" class="btn">恢复数据</button>
       <div id="backup-result"></div>
+      <p class="app-version" id="app-version"></p>
     </div>
   </main>
 
@@ -899,9 +931,10 @@
     <button data-view="import">导入</button>
   </nav>
 
-<script src="wordlist.js"></script>
+<script src="wordlist.js?v=2026.12.25.2"></script>
 <script>
   // ============ 数据层 ============
+  var APP_VERSION = '2026.12.25.2';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -3059,6 +3092,43 @@
     }
   });
 
+  // ============ 新版本检查 ============
+  // 发布新版后，手机打开旧缓存页面时能发现更新并一键刷新
+  var updateBannerShown = false;
+  var lastUpdateCheckAt = 0;
+  function showUpdateBanner() {
+    if (updateBannerShown || !document.body) return;
+    updateBannerShown = true;
+    var banner = document.createElement('div');
+    banner.className = 'update-banner';
+    banner.innerHTML = '<span>有新版本，刷新后就能用最新功能</span>' +
+      '<button type="button" id="update-refresh-btn">立即刷新</button>' +
+      '<button type="button" class="update-later" id="update-later-btn">稍后</button>';
+    document.body.appendChild(banner);
+    document.getElementById('update-refresh-btn').addEventListener('click', function () {
+      location.replace(location.pathname + '?v=' + Date.now());
+    });
+    document.getElementById('update-later-btn').addEventListener('click', function () {
+      banner.remove();
+    });
+  }
+  function checkForUpdate() {
+    if (!/^https?:$/.test(location.protocol) || typeof fetch !== 'function') return;
+    var now = Date.now();
+    if (now - lastUpdateCheckAt < 5 * 60 * 1000) return;
+    lastUpdateCheckAt = now;
+    fetch(location.pathname + '?update_check=' + now, { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.text() : ''; })
+      .then(function (html) {
+        var match = html.match(/APP_VERSION\s*=\s*'([^']+)'/);
+        if (match && match[1] !== APP_VERSION) showUpdateBanner();
+      })
+      .catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkForUpdate();
+  });
+
   // ============ 初始化 ============
   var appData = loadData();
   ensureLearnQueue();
@@ -3067,6 +3137,8 @@
   renderLearn();
   renderStats();
   renderBackupHint();
+  document.getElementById('app-version').textContent = '当前版本：' + APP_VERSION;
+  checkForUpdate();
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(function () {});
   }
