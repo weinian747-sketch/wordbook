@@ -1262,10 +1262,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.26.2"></script>
+<script src="wordlist.js?v=2026.12.26.3"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.26.2';
+  var APP_VERSION = '2026.12.26.3';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -4180,11 +4180,11 @@
       };
       rec.onerror = function (e) {
         speakState.busy = false; setMicBtn(false);
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') status.textContent = '麦克风被拒绝了，请在浏览器设置里允许麦克风权限。';
-        else if (e.error === 'no-speech') status.textContent = '没听到声音，靠近一点再试。';
-        else if (e.error === 'network') status.textContent = '语音识别服务连不上（部分浏览器/网络会这样），已切换录音对比模式，再点一次开始录音。';
-        else status.textContent = '识别出错（' + e.error + '），再试一次。';
-        if (e.error === 'network') window.__speakNoSR = true;
+        if (e.error === 'no-speech') { status.textContent = '没听到声音，靠近一点再试。'; return; }
+        if (e.error === 'aborted') return;
+        window.__speakNoSR = true;
+        status.textContent = '浏览器语音识别用不了（' + e.error + '），已自动切换录音对比模式，正在打开麦克风…';
+        setTimeout(startRecord, 300);
       };
       rec.onend = function () {
         speakState.busy = false; setMicBtn(false);
@@ -4192,12 +4192,23 @@
         if (finalText.trim()) { status.textContent = ''; scoreSpeak(finalText.trim()); }
       };
       if (window.__speakNoSR) { startRecord(); return; }
-      try {
-        speakState.busy = true; setMicBtn(true);
-        status.className = 'speak-status rec';
-        status.textContent = '🔴 正在听，请大声读出来…';
-        rec.start();
-      } catch (err) { speakState.busy = false; setMicBtn(false); startRecord(); }
+      var launch = function () {
+        try {
+          speakState.busy = true; setMicBtn(true);
+          status.className = 'speak-status rec';
+          status.textContent = '🔴 正在听，请大声读出来…';
+          rec.start();
+        } catch (err) { speakState.busy = false; setMicBtn(false); startRecord(); }
+      };
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        status.textContent = '正在打开麦克风…';
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          launch();
+        }).catch(function (err) {
+          status.textContent = '麦克风打不开（' + (err && err.name ? err.name : '未知错误') + '）。请确认：1）用 Chrome 等浏览器打开本页，不要在微信/App 内置浏览器里打开；2）地址栏左侧图标 → 权限 → 麦克风选允许；3）手机系统设置里给浏览器开了麦克风权限。';
+        });
+      } else launch();
     } else {
       startRecord();
     }
@@ -4229,8 +4240,8 @@
       speakState.busy = true; setMicBtn(true);
       status.className = 'speak-status rec';
       status.textContent = '🔴 录音中，读完点结束…';
-    }).catch(function () {
-      status.textContent = '麦克风被拒绝了，请在浏览器设置里允许麦克风权限。';
+    }).catch(function (err) {
+      status.textContent = '麦克风打不开（' + (err && err.name ? err.name : '未知错误') + '）。请确认：1）用 Chrome 等浏览器打开本页，不要在微信/App 内置浏览器里打开；2）地址栏左侧图标 → 权限 → 麦克风选允许；3）手机系统设置里给浏览器开了麦克风权限。';
     });
   }
   function stopSpeak() {
