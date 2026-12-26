@@ -904,6 +904,7 @@
   #speak-mode-row .mode-btn { flex: 1 1 30%; }
   .speak-card { background: var(--surface); border-radius: 18px; padding: 22px 18px; box-shadow: 0 2px 14px var(--shadow); margin-top: 12px; text-align: center; }
   .speak-prompt { font-size: 24px; font-weight: 700; line-height: 1.45; }
+  .speak-cn.cn-hidden { cursor: pointer; color: var(--primary); font-weight: 600; }
   .speak-cn { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.5; }
   .speak-status { min-height: 24px; margin-top: 14px; color: var(--muted); font-size: 14px; }
   .speak-status.rec { color: #dc2626; font-weight: 700; }
@@ -1266,10 +1267,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.26.4"></script>
+<script src="wordlist.js?v=2026.12.26.5"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.26.4';
+  var APP_VERSION = '2026.12.26.5';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -4111,12 +4112,19 @@
   function renderSpeak() {
     if (!speakState.current) speakPick();
     var c = speakState.current;
+    var cnEl = document.getElementById('speak-cn');
     if (speakState.mode === 'recall') {
       document.getElementById('speak-prompt').textContent = '🎧 先听原声，再凭记忆说出来';
-      document.getElementById('speak-cn').textContent = '提示：' + c.cn;
+      cnEl.textContent = '提示：' + c.cn;
+      cnEl.className = 'speak-cn';
+    } else if (speakState.mode === 'sentence' || speakState.mode === 'word') {
+      document.getElementById('speak-prompt').textContent = c.en;
+      cnEl.textContent = '👆 先自己翻译，点击查看中文意思';
+      cnEl.className = 'speak-cn cn-hidden';
     } else {
       document.getElementById('speak-prompt').textContent = c.en;
-      document.getElementById('speak-cn').textContent = c.cn;
+      cnEl.textContent = c.cn;
+      cnEl.className = 'speak-cn';
     }
     document.getElementById('speak-status').textContent = '';
     document.getElementById('speak-status').className = 'speak-status';
@@ -4367,6 +4375,12 @@
     if (speakState.current && speakState.current.sample) {
       document.getElementById('speak-result').innerHTML = '参考回答：' + esc(speakState.current.sample);
       speakTTS(speakState.current.sample, 0.92);
+    }
+  });
+  document.getElementById('speak-cn').addEventListener('click', function () {
+    if (this.classList.contains('cn-hidden') && speakState.current) {
+      this.textContent = speakState.current.cn;
+      this.className = 'speak-cn';
     }
   });
   document.getElementById('speak-mic').addEventListener('click', startSpeak);
