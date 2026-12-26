@@ -900,6 +900,8 @@
   nav.tabs button.active { color: var(--primary); background: var(--surface-muted); font-weight: 700; }
 
   /* 口语练习 */
+  #speak-mode-row { flex-wrap: wrap; border-radius: 18px; }
+  #speak-mode-row .mode-btn { flex: 1 1 30%; }
   .speak-card { background: var(--surface); border-radius: 18px; padding: 22px 18px; box-shadow: 0 2px 14px var(--shadow); margin-top: 12px; text-align: center; }
   .speak-prompt { font-size: 24px; font-weight: 700; line-height: 1.45; }
   .speak-cn { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.5; }
@@ -1218,6 +1220,8 @@
       <button class="mode-btn active" data-smode="sentence">跟读句子</button>
       <button class="mode-btn" data-smode="word">单词跟读</button>
       <button class="mode-btn" data-smode="qa">情景问答</button>
+      <button class="mode-btn" data-smode="pattern">句型替换</button>
+      <button class="mode-btn" data-smode="recall">脱稿复述</button>
     </div>
     <div class="seg-row" id="speak-cat-row" style="margin-top:10px;">
       <button class="seg-btn active" data-scat="daily">日常英语</button>
@@ -1262,10 +1266,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.26.3"></script>
+<script src="wordlist.js?v=2026.12.26.4"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.26.3';
+  var APP_VERSION = '2026.12.26.4';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -4053,6 +4057,26 @@
       ['Can you find a cheaper car for me?', '能帮我找台更便宜的吗？', 'Sure. Tell me your budget and I will find options for you.', ['budget', 'options']]
     ]
   };
+
+  var SPEAK_PATTERNS = {
+    daily: [
+      ['I would like ___ , please.', '我想要……', 'a cup of tea / some water / the bill', ['would', 'like', 'please']],
+      ['Can you ___ for me?', '你能帮我……吗？', 'say it again / write it down / slow down', ['can', 'you', 'for', 'me']],
+      ['I am going to ___ tomorrow.', '我明天打算……', 'study English / visit a client / rest at home', ['going', 'to', 'tomorrow']],
+      ['It takes about ___ to get there.', '到那里大约需要……', 'ten minutes / one hour / half an hour', ['takes', 'about', 'get']],
+      ['I think ___ is a good idea.', '我觉得……是个好主意', 'practicing every day / learning English / starting early', ['think', 'good', 'idea']]
+    ],
+    biz: [
+      ['The price is ___ yuan.', '价格是……元', 'seventy five thousand / ninety thousand / one hundred thousand', ['price', 'yuan']],
+      ['It has ___ kilometers.', '里程是……公里', 'sixty five thousand / eighty thousand / thirty thousand', ['has', 'kilometers']],
+      ['This is a ___ model.', '这是……款', 'twenty twenty two / twenty twenty three / top trim', ['this', 'model']],
+      ['We can ship it to ___.', '我们可以海运到……', 'Vladivostok / your port / Kazakhstan', ['ship', 'to']],
+      ['The car is in ___ condition.', '这台车车况……', 'very good / excellent / original', ['car', 'condition']],
+      ['I will send you ___ tonight.', '我今晚发给你……', 'the photos / a video / the price list', ['send', 'you', 'tonight']],
+      ['We need ___ before loading.', '装柜前我们需要……', 'a deposit / the documents / full payment', ['need', 'before', 'loading']],
+      ['The battery health is ___ percent.', '电池健康度……%', 'above ninety / ninety five / eighty eight', ['battery', 'health', 'percent']]
+    ]
+  };
   var speakState = { mode: 'sentence', cat: 'daily', idx: -1, current: null, busy: false };
   function speakStats() {
     if (!appData.settings.speakStats) appData.settings.speakStats = { date: '', today: 0, total: 0, best: 0 };
@@ -4067,6 +4091,11 @@
       if (!pool.length) pool = appData.words.slice(0, 50);
       var w = pool[Math.floor(Math.random() * pool.length)];
       speakState.current = { en: w.word, cn: w.meaning, sample: '', keys: [w.word.toLowerCase()] };
+    } else if (speakState.mode === 'pattern') {
+      pool = SPEAK_PATTERNS[speakState.cat];
+      var k; do { k = Math.floor(Math.random() * pool.length); } while (pool.length > 1 && k === speakState.idx);
+      speakState.idx = k;
+      speakState.current = { en: pool[k][0], cn: pool[k][1] + '（选一个填进去，整句说出来：' + pool[k][2] + '）', sample: '', keys: pool[k][3] };
     } else if (speakState.mode === 'qa') {
       pool = SPEAK_QA[speakState.cat];
       var i; do { i = Math.floor(Math.random() * pool.length); } while (pool.length > 1 && i === speakState.idx);
@@ -4082,14 +4111,19 @@
   function renderSpeak() {
     if (!speakState.current) speakPick();
     var c = speakState.current;
-    document.getElementById('speak-prompt').textContent = c.en;
-    document.getElementById('speak-cn').textContent = c.cn;
+    if (speakState.mode === 'recall') {
+      document.getElementById('speak-prompt').textContent = '🎧 先听原声，再凭记忆说出来';
+      document.getElementById('speak-cn').textContent = '提示：' + c.cn;
+    } else {
+      document.getElementById('speak-prompt').textContent = c.en;
+      document.getElementById('speak-cn').textContent = c.cn;
+    }
     document.getElementById('speak-status').textContent = '';
     document.getElementById('speak-status').className = 'speak-status';
     document.getElementById('speak-result').innerHTML = '';
     var pb = document.getElementById('speak-playback');
     pb.style.display = 'none'; pb.removeAttribute('src');
-    document.getElementById('speak-answer').style.display = speakState.mode === 'qa' ? '' : 'none';
+    document.getElementById('speak-answer').style.display = (speakState.mode === 'qa' || speakState.mode === 'recall') ? '' : 'none';
     document.getElementById('speak-cat-row').style.display = speakState.mode === 'word' ? 'none' : '';
     document.querySelectorAll('#speak-mode-row .mode-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.smode === speakState.mode);
@@ -4102,9 +4136,14 @@
     document.getElementById('speak-sub').textContent =
       '今天已练 ' + todayN + ' 句 · 累计 ' + st.total + ' 句' + (st.best ? ' · 最高分 ' + st.best : '');
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    document.getElementById('speak-hint').textContent = SR
-      ? '点「开始说」后大声读出来，系统会识别并打分，红色是没读对的词。'
-      : '当前浏览器不支持语音识别打分，将改为录音回放：录下自己的声音，和原声对比着听。';
+    var modeHint = {
+      sentence: '听原声后大声跟读，红色是没读对的词。',
+      word: '把这个词大声读出来，练发音。',
+      qa: '听问题后用英语回答，不要求一字不差，说到关键词就算对。',
+      pattern: '选一个词填进框架，把整句大声说出来。换着填，练熟框架。',
+      recall: '先点「听一遍」，然后不看文字凭记忆说出来。说出大意就算过。'
+    }[speakState.mode] || '';
+    document.getElementById('speak-hint').textContent = modeHint + (SR ? '' : '（当前浏览器不支持识别打分，将用录音回放对比。）');
   }
   function speakTTS(text, rate) {
     if (!('speechSynthesis' in window)) { speak(text); return; }
@@ -4122,11 +4161,11 @@
     var c = speakState.current;
     var said = normWords(transcript);
     var score, html;
-    if (speakState.mode === 'qa') {
+    if (speakState.mode === 'qa' || speakState.mode === 'pattern') {
       var hit = c.keys.filter(function (k) { return said.indexOf(k) >= 0; });
       score = c.keys.length ? Math.round(hit.length / c.keys.length * 100) : 0;
       html = '你说的：' + esc(transcript) + '<br>关键词命中 ' + hit.length + '/' + c.keys.length +
-        '（' + c.keys.join('、') + '）<br>参考回答：' + esc(c.sample);
+        '（' + c.keys.join('、') + '）' + (c.sample ? '<br>参考回答：' + esc(c.sample) : '');
     } else {
       var target = normWords(c.en);
       var used = {}, matched = 0;
@@ -4320,6 +4359,11 @@
     if (speakState.current) speakTTS(speakState.current.en, 0.6);
   });
   document.getElementById('speak-answer').addEventListener('click', function () {
+    if (speakState.mode === 'recall' && speakState.current) {
+      document.getElementById('speak-result').innerHTML = '原句：' + esc(speakState.current.en);
+      speakTTS(speakState.current.en, 0.92);
+      return;
+    }
     if (speakState.current && speakState.current.sample) {
       document.getElementById('speak-result').innerHTML = '参考回答：' + esc(speakState.current.sample);
       speakTTS(speakState.current.sample, 0.92);
