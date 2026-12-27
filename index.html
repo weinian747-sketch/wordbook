@@ -1318,10 +1318,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.27.4"></script>
+<script src="wordlist.js?v=2026.12.27.5"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.27.4';
+  var APP_VERSION = '2026.12.27.5';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -4207,19 +4207,12 @@
     if (!speakState.current) speakPick();
     var c = speakState.current;
     var cnEl = document.getElementById('speak-cn');
-    if (speakState.mode === 'recall') {
-      document.getElementById('speak-prompt').textContent = '🎧 先听原声，再凭记忆说出来';
-      cnEl.textContent = '提示：' + c.cn;
-      cnEl.className = 'speak-cn';
-    } else if (speakState.mode === 'sentence' || speakState.mode === 'word') {
-      document.getElementById('speak-prompt').textContent = c.en;
-      cnEl.textContent = '👆 先自己翻译，点击查看中文意思';
-      cnEl.className = 'speak-cn cn-hidden';
-    } else {
-      document.getElementById('speak-prompt').textContent = c.en;
-      cnEl.textContent = c.cn;
-      cnEl.className = 'speak-cn';
-    }
+    document.getElementById('speak-prompt').textContent =
+      speakState.mode === 'recall' ? '🎧 先听原声，再凭记忆说出来' : c.en;
+    // 所有模式：中文先隐藏，点击显示，再点隐藏
+    speakState.cnShown = false;
+    cnEl.textContent = '👆 先自己想，点击查看中文';
+    cnEl.className = 'speak-cn cn-hidden';
     document.getElementById('speak-status').textContent = '';
     document.getElementById('speak-status').className = 'speak-status';
     document.getElementById('speak-result').innerHTML = '';
@@ -4489,9 +4482,15 @@
     }
   });
   document.getElementById('speak-cn').addEventListener('click', function () {
-    if (this.classList.contains('cn-hidden') && speakState.current) {
-      this.textContent = speakState.current.cn;
+    if (!speakState.current) return;
+    speakState.cnShown = !speakState.cnShown;
+    if (speakState.cnShown) {
+      this.textContent = (speakState.mode === 'recall' ? '提示：' : '') + speakState.current.cn + '（点击隐藏）';
       this.className = 'speak-cn';
+      this.style.cursor = 'pointer';
+    } else {
+      this.textContent = '👆 先自己想，点击查看中文';
+      this.className = 'speak-cn cn-hidden';
     }
   });
   document.getElementById('speak-mic').addEventListener('click', startSpeak);
