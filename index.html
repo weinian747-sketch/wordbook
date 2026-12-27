@@ -928,11 +928,45 @@
   .speak-btns .btn { flex: 1; padding: 14px 8px; font-size: 16px; border-radius: 14px; }
   #speak-playback { width: 100%; margin-top: 12px; display: none; }
 
-  /* 专注模式：隐藏非学习元素，只留卡片和进度 */
-  body.focus .back-row { display: none; }
-  body.focus header .mini-stats { display: none; }
-  body.focus nav.tabs { display: none; }
-  body.focus .settings-panel { display: none; }
+  /* 专注模式：一屏紧凑布局，不用上下划。只留进度、卡片和按钮 */
+  body.focus header { padding: 6px 16px 2px; }
+  body.focus header .title, body.focus header .mini-stats, body.focus #theme-btn { display: none; }
+  body.focus .title-row { justify-content: flex-end; }
+  body.focus .back-row, body.focus nav.tabs, body.focus .settings-panel,
+  body.focus .page-title, body.focus .page-sub, body.focus .book-filter,
+  body.focus .import-hint, body.focus .speak-steps { display: none !important; }
+  body.focus main.view { padding: 4px 14px 10px; overflow: hidden; }
+  body.focus #view-study.active, body.focus #view-review.active, body.focus #view-speak.active {
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  body.focus .mode-row { margin-bottom: 6px; padding: 3px; }
+  body.focus .mode-btn { padding: 7px 6px; font-size: 14px; }
+  body.focus #speak-mode-row { padding-bottom: 6px; }
+  body.focus #speak-mode-row .mode-btn { padding: 7px 13px; font-size: 14px; }
+  body.focus #speak-cat-row { margin-top: 0; }
+  body.focus .study-top { margin: 2px 0 4px; font-size: 13px; }
+  body.focus .study-progress-bar { margin-bottom: 6px; }
+  body.focus .study-body { min-height: 0; }
+  body.focus .study-body .card { flex: 1; min-height: 0; }
+  body.focus .card-face { padding: 14px; gap: 8px; }
+  body.focus .card-tip { bottom: 10px; }
+  body.focus .actions { margin-top: 10px; gap: 10px; }
+  body.focus .act { padding: 14px; font-size: 17px; }
+  body.focus .word-progress { margin-top: 6px; }
+  body.focus .review-feedback { margin: 4px 0; padding: 6px 10px; font-size: 13px; }
+  body.focus .speak-card { flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; padding: 16px 16px 14px; display: flex; flex-direction: column; }
+  body.focus .speak-prompt { font-size: 23px; min-height: 0; flex: 1; }
+  body.focus .speak-cn { margin-top: 4px; min-height: 0; }
+  body.focus .speak-listen-row { margin-top: 10px; }
+  body.focus .speak-listen-row .btn { padding: 10px 8px; font-size: 15px; }
+  body.focus .speak-mic-wrap { margin-top: 12px; gap: 4px; }
+  body.focus .speak-mic { width: 72px; height: 72px; font-size: 30px; }
+  body.focus .speak-status { margin-top: 8px; min-height: 0; }
+  body.focus .speak-result { margin-top: 8px; }
+  body.focus .speak-btns { margin-top: 10px; }
+  body.focus .speak-btns .btn { padding: 11px 8px; font-size: 15px; }
+  body.focus .quiz-options { gap: 8px; }
+  body.focus .quiz-option { padding: 12px; }
 
 
 </style>
@@ -1284,10 +1318,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.27.2"></script>
+<script src="wordlist.js?v=2026.12.27.3"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.27.2';
+  var APP_VERSION = '2026.12.27.3';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
