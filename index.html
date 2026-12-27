@@ -954,8 +954,8 @@
   body.focus .act { padding: 14px; font-size: 17px; }
   body.focus .word-progress { margin-top: 6px; }
   body.focus .review-feedback { margin: 4px 0; padding: 6px 10px; font-size: 13px; }
-  body.focus .speak-card { flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; padding: 16px 16px 14px; display: flex; flex-direction: column; }
-  body.focus .speak-prompt { font-size: 23px; min-height: 0; flex: 1; }
+  body.focus .speak-card { flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; padding: 16px 16px 14px; display: flex; flex-direction: column; justify-content: flex-start; }
+  body.focus .speak-prompt { font-size: 23px; min-height: 0; flex: none; padding: 6px 0 2px; }
   body.focus .speak-cn { margin-top: 4px; min-height: 0; }
   body.focus .speak-listen-row { margin-top: 10px; }
   body.focus .speak-listen-row .btn { padding: 10px 8px; font-size: 15px; }
@@ -1318,10 +1318,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.27.3"></script>
+<script src="wordlist.js?v=2026.12.27.4"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.27.3';
+  var APP_VERSION = '2026.12.27.4';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -4332,7 +4332,7 @@
         window.__speakNoSR = true;
         window.__speakSRError = e.error;
         status.className = 'speak-status';
-        status.innerHTML = '⚠️ 这台手机的浏览器语音识别连不上（' + esc(e.error) + '），所以没法自动打分——不是你读错了。已切换录音对比：录完听自己的，再点「听一遍」对比原声。';
+        status.textContent = '';
         setTimeout(startRecord, 300);
       };
       rec.onend = function () {
@@ -4377,8 +4377,7 @@
         var pb = document.getElementById('speak-playback');
         pb.src = URL.createObjectURL(blob); pb.style.display = 'block';
         status.className = 'speak-status';
-        status.innerHTML = '录好了：点播放听自己的发音，再点「听一遍」对比原声。' +
-          (window.__speakNoSR ? '<br>（浏览器识别服务连不上' + (window.__speakSRError ? '：' + esc(window.__speakSRError) : '') + '，当前是录音对比、没有自动打分。换 Chrome 浏览器或换个网络后，刷新页面可再试打分。）' : '');
+        status.textContent = '';
         var st = speakStats(), today = dateStr(new Date());
         if (st.date !== today) { st.date = today; st.today = 0; }
         st.today++; st.total++;
