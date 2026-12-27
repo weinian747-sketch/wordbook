@@ -904,6 +904,10 @@
   #speak-mode-row .mode-btn { flex: 1 1 30%; }
   .speak-card { background: var(--surface); border-radius: 18px; padding: 22px 18px; box-shadow: 0 2px 14px var(--shadow); margin-top: 12px; text-align: center; }
   .speak-prompt { font-size: 24px; font-weight: 700; line-height: 1.45; }
+  .review-feedback { display: none; margin: 8px 0; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; text-align: center; }
+  .review-feedback.show { display: block; }
+  .review-feedback.ok { background: rgba(46,160,67,.15); color: #2ea043; }
+  .review-feedback.bad { background: rgba(220,53,69,.13); color: #d73a49; }
   .speak-cn.cn-hidden { cursor: pointer; color: var(--primary); font-weight: 600; }
   .speak-cn { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.5; }
   .speak-status { min-height: 24px; margin-top: 14px; color: var(--muted); font-size: 14px; }
@@ -1058,6 +1062,7 @@
         <button class="star-btn" id="review-star" title="标记为易错">☆</button>
       </div>
       <div class="study-progress-bar"><div class="study-progress-fill" id="review-progress-fill"></div></div>
+      <div class="review-feedback" id="review-feedback"></div>
       <div class="card" id="review-card">
         <div class="card-inner" id="review-card-inner">
           <div class="card-face card-front">
@@ -1267,10 +1272,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.26.5"></script>
+<script src="wordlist.js?v=2026.12.27.1"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.26.5';
+  var APP_VERSION = '2026.12.27.1';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2152,7 +2157,7 @@
       if (w._pract) compactWord._pract = w._pract;
       words.push(compactWord);
     }
-    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted, hardWords: data.hardWords || [], _savedAt: data._savedAt || 0 };
+    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted, hardWords: data.hardWords || [], reviewFailed: data.reviewFailed || null, _savedAt: data._savedAt || 0 };
   }
   var saveWarningShown = false;
   function saveData(data) {
@@ -2496,7 +2501,7 @@
   function ensureLearnQueue() {
     var today = todayStr();
     if (appData.learn.date === today) {
-      if (appData.settings.recommendVersion !== 2) {
+      if (appData.settings.recommendVersion !== 3) {
         // 推荐逻辑升级：今日未学的词换成新逻辑推送，已学和答对进度保留
         resetLearnQueue();
         return;
@@ -2539,33 +2544,49 @@
     candidates.forEach(function (w) {
       tiers[recommendTier(fm[w.word.toLowerCase()] || 0, !!bs[w.word.toLowerCase()])].push(w);
     });
+    // 每层内先按词频排序，再在相邻窗口内打乱：难度大体递进，但不再是固定顺序
     tiers.forEach(function (list) {
       list.sort(function (a, b) {
         return (fm[a.word.toLowerCase()] || 0) - (fm[b.word.toLowerCase()] || 0);
       });
+      var WIN = 120;
+      for (var i = 0; i < list.length; i += WIN) {
+        var chunk = list.slice(i, i + WIN);
+        shuffle(chunk);
+        for (var j = 0; j < chunk.length; j++) list[i + j] = chunk[j];
+      }
     });
     var picked = [];
     var used = {};
-    function take(tier, count) {
+    var letterCount = {}; // 同一首字母每天最多3个，避免整天都是a开头
+    var prefixCount = {}; // 同一前三字母最多2个，避免形近词扎堆混淆
+    function tryTake(w, strict) {
+      if (used[w.id]) return false;
+      var lw = w.word.toLowerCase();
+      var letter = lw.charAt(0), prefix = lw.slice(0, 3);
+      if (strict && ((letterCount[letter] || 0) >= 3 || (prefixCount[prefix] || 0) >= 2)) return false;
+      used[w.id] = true;
+      letterCount[letter] = (letterCount[letter] || 0) + 1;
+      prefixCount[prefix] = (prefixCount[prefix] || 0) + 1;
+      picked.push(w);
+      return true;
+    }
+    function take(tier, count, strict) {
       var list = tiers[tier];
       for (var i = 0; i < list.length && count > 0 && picked.length < n; i++) {
-        if (used[list[i].id]) continue;
-        used[list[i].id] = true;
-        picked.push(list[i]);
-        count--;
+        if (tryTake(list[i], strict)) count--;
       }
     }
-    take(0, n); // 导入词优先
-    if (picked.length < n) {
-      take(1, Math.round(n * 0.6));
-      take(2, Math.round(n * 0.2));
-      take(3, n - picked.length);
-      // 某层不够时依次补齐，最后才轮到超基础/生僻词
-      take(1, n); take(2, n); take(3, n); take(4, n);
-    }
+    // 混合难度配比不变：核心60% + 较常用20% + 较难20%，导入词不再整批优先
+    take(1, Math.round(n * 0.6), true);
+    take(2, Math.round(n * 0.2), true);
+    take(3, n - picked.length, true);
+    take(0, n, true);
+    take(1, n, true); take(2, n, true); take(3, n, true); take(4, n, true);
+    // 严格筛选不够时放宽，保证凑满
+    take(1, n, false); take(2, n, false); take(3, n, false); take(0, n, false); take(4, n, false);
     return picked;
   }
-
   function resetLearnQueue() {
     var today = todayStr();
     var learned = 0; // 今天已认识的新词数
@@ -2577,7 +2598,7 @@
     // 保留未学完单词的答对进度，改设置/跨天不重来
     var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
     var pick = pickRecommendedWords(newWords, remaining).map(function (w) { return w.id; });
-    appData.settings.recommendVersion = 2;
+    appData.settings.recommendVersion = 3;
     appData.learn.date = today;
     appData.learn.goal = learned + pick.length;
     appData.learn.queue = pick;
@@ -2904,16 +2925,26 @@
   var reviewBusy = false;
   var reviewFailedToday = {};
 
+  function failedTodayIds() {
+    var f = appData.reviewFailed;
+    if (!f || f.date !== todayStr() || !Array.isArray(f.ids)) return [];
+    return f.ids;
+  }
+  function saveFailedToday() {
+    appData.reviewFailed = { date: todayStr(), ids: Object.keys(reviewFailedToday) };
+  }
   function buildReviewQueue() {
     var now = Date.now();
+    var failed = {};
+    failedTodayIds().forEach(function (id) { failed[id] = true; });
     var due = appData.words.filter(function (w) {
-      return w.stage > 0 && w.nextReview <= now && wordInFilter(w);
+      return w.stage > 0 && (w.nextReview <= now || failed[w.id]) && wordInFilter(w);
     });
     due.sort(function (a, b) { return a.nextReview - b.nextReview; });
     reviewQueue = due.map(function (w) { return w.id; });
     reviewIndex = 0;
     reviewBusy = false;
-    reviewFailedToday = {};
+    reviewFailedToday = failed;
     reviewDir = Math.random() < 0.5 ? 'en' : 'cn';
   }
   function setReviewModeUI(mode) {
@@ -2931,15 +2962,19 @@
     var today = todayStr();
     var done = 0;
     appData.words.forEach(function (w) {
-      if (w.stage > 0 && w.lastReviewDate === today) done++;
+      if (w.stage > 0 && w.lastReviewDate === today && !reviewFailedToday[w.id]) done++;
     });
-    return { due: due, done: done };
+    var retry = 0;
+    for (var i = reviewIndex; i < reviewQueue.length; i++) {
+      if (reviewFailedToday[reviewQueue[i]]) retry++;
+    }
+    return { due: due, done: done, retry: retry };
   }
 
   function renderReview() {
     var s = reviewStats();
     document.getElementById('review-progress').textContent =
-      '今日待复习 ' + s.due + ' 个，已完成 ' + s.done + ' 个';
+      '今日待复习 ' + s.due + ' 个' + (s.retry ? '（含答错重练 ' + s.retry + ' 个）' : '') + '，已完成 ' + s.done + ' 个';
     var rpf = document.getElementById('review-progress-fill');
     if (rpf) rpf.style.width = (reviewQueue.length > 0 ? Math.min(100, Math.round(reviewIndex / reviewQueue.length * 100)) : 100) + '%';
     var main = document.getElementById('review-main');
@@ -3008,6 +3043,15 @@
     if (dir === 'en') autoSpeak(w.word);
   }
 
+  var reviewFeedbackTimer = null;
+  function showReviewFeedback(text, ok) {
+    var el = document.getElementById('review-feedback');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'review-feedback show ' + (ok ? 'ok' : 'bad');
+    clearTimeout(reviewFeedbackTimer);
+    reviewFeedbackTimer = setTimeout(function () { el.className = 'review-feedback'; }, 2600);
+  }
   function reviewAnswer(know) {
     if (reviewBusy) return;
     var w = findWord(reviewQueue[reviewIndex]);
@@ -3026,6 +3070,8 @@
       w.knowCount = (w.knowCount || 0) + 1;
       w.lastReviewDate = todayStr();
       reviewIndex++;
+      saveFailedToday();
+      showReviewFeedback('✓ 认识，' + INTERVALS[w.stage] + ' 天后再复习', true);
     } else {
       reviewFailedToday[w.id] = true;
       w.stage = 1;
@@ -3033,6 +3079,8 @@
       w.lastReviewDate = todayStr();
       reviewQueue.push(w.id); // 移到队尾，当天再出现
       reviewIndex++;
+      saveFailedToday();
+      showReviewFeedback('✗ 不认识：打回第 1 级，明天复习，今天还会再出现，答对才算完成', false);
     }
     reviewDir = Math.random() < 0.5 ? 'en' : 'cn';
     recordActivity();
