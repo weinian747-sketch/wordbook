@@ -900,26 +900,32 @@
   nav.tabs button.active { color: var(--primary); background: var(--surface-muted); font-weight: 700; }
 
   /* 口语练习 */
-  #speak-mode-row { flex-wrap: wrap; border-radius: 18px; }
-  #speak-mode-row .mode-btn { flex: 1 1 30%; }
-  .speak-card { background: var(--surface); border-radius: 18px; padding: 22px 18px; box-shadow: 0 2px 14px var(--shadow); margin-top: 12px; text-align: center; }
-  .speak-prompt { font-size: 24px; font-weight: 700; line-height: 1.45; }
-  .review-feedback { display: none; margin: 8px 0; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; text-align: center; }
-  .review-feedback.show { display: block; }
-  .review-feedback.ok { background: rgba(46,160,67,.15); color: #2ea043; }
-  .review-feedback.bad { background: rgba(220,53,69,.13); color: #d73a49; }
+  #speak-mode-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
+  #speak-mode-row::-webkit-scrollbar { display: none; }
+  #speak-mode-row .mode-btn { flex: 0 0 auto; padding: 9px 16px; border-radius: 999px; font-size: 15px; }
+  #speak-cat-row { margin-top: 2px; }
+  .speak-card { background: var(--surface); border-radius: 22px; padding: 26px 20px 22px; box-shadow: 0 4px 20px var(--shadow); margin-top: 14px; text-align: center; }
+  .speak-steps { display: flex; justify-content: center; gap: 6px; margin-bottom: 18px; }
+  .speak-steps span { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 999px; padding: 4px 10px; }
+  .speak-prompt { font-size: 27px; font-weight: 700; line-height: 1.5; min-height: 82px; display: flex; align-items: center; justify-content: center; }
   .speak-cn.cn-hidden { cursor: pointer; color: var(--primary); font-weight: 600; }
-  .speak-cn { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.5; }
-  .speak-status { min-height: 24px; margin-top: 14px; color: var(--muted); font-size: 14px; }
+  .speak-cn { color: var(--muted); margin-top: 8px; font-size: 15px; line-height: 1.6; min-height: 24px; }
+  .speak-listen-row { display: flex; gap: 10px; margin-top: 18px; }
+  .speak-listen-row .btn { flex: 1; padding: 13px 8px; font-size: 16px; border-radius: 14px; }
+  .speak-mic-wrap { margin-top: 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .speak-mic { width: 92px; height: 92px; border-radius: 50%; font-size: 38px; padding: 0; box-shadow: 0 6px 18px var(--shadow); }
+  .speak-mic.rec { background: #dc2626; animation: speakPulse 1.2s infinite; }
+  @keyframes speakPulse { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,.45);} 70% { box-shadow: 0 0 0 18px rgba(220,38,38,0);} 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0);} }
+  .speak-mic-label { font-size: 15px; font-weight: 600; color: var(--muted); }
+  .speak-status { min-height: 22px; margin-top: 14px; color: var(--muted); font-size: 14px; line-height: 1.6; }
   .speak-status.rec { color: #dc2626; font-weight: 700; }
-  .speak-result { margin-top: 12px; font-size: 16px; line-height: 1.7; text-align: left; }
+  .speak-result { margin-top: 14px; font-size: 16px; line-height: 1.75; text-align: left; }
+  .speak-result:not(:empty) { background: var(--bg); border-radius: 16px; padding: 16px; }
   .speak-result .miss { color: #dc2626; font-weight: 700; text-decoration: underline; }
   .speak-result .hit { color: #16a34a; }
-  .speak-score { font-size: 34px; font-weight: 800; color: var(--primary); }
-  .speak-btns { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-  .speak-btns .btn { flex: 1; min-width: 100px; padding: 14px 8px; font-size: 16px; }
-  .speak-mic { width: 100%; margin-top: 12px; padding: 16px; font-size: 18px; font-weight: 700; }
-  .speak-mic.rec { background: #dc2626; }
+  .speak-score { font-size: 36px; font-weight: 800; color: var(--primary); text-align: center; }
+  .speak-btns { display: flex; gap: 10px; margin-top: 18px; }
+  .speak-btns .btn { flex: 1; padding: 14px 8px; font-size: 16px; border-radius: 14px; }
   #speak-playback { width: 100%; margin-top: 12px; display: none; }
 
   /* 专注模式：隐藏非学习元素，只留卡片和进度 */
@@ -1234,17 +1240,23 @@
       <button class="seg-btn" data-scat="biz">汽车商务</button>
     </div>
     <div class="speak-card">
+      <div class="speak-steps"><span>① 先听</span><span>② 开口说</span><span>③ 看结果</span></div>
       <div class="speak-prompt" id="speak-prompt">—</div>
       <div class="speak-cn" id="speak-cn"></div>
+      <div class="speak-listen-row">
+        <button class="btn secondary" id="speak-listen">🔊 听一遍</button>
+        <button class="btn secondary" id="speak-slow">🐢 慢速听</button>
+      </div>
+      <div class="speak-mic-wrap">
+        <button class="btn speak-mic" id="speak-mic" aria-label="开始说">🎤</button>
+        <div class="speak-mic-label" id="speak-mic-label">点麦克风开始说</div>
+      </div>
       <div class="speak-status" id="speak-status"></div>
       <div class="speak-result" id="speak-result"></div>
       <audio id="speak-playback" controls></audio>
-      <button class="btn speak-mic" id="speak-mic">🎤 点我开始说</button>
       <div class="speak-btns">
-        <button class="btn secondary" id="speak-listen">🔊 听一遍</button>
-        <button class="btn secondary" id="speak-slow">🐢 慢速听</button>
-        <button class="btn secondary" id="speak-answer" style="display:none;">看参考回答</button>
-        <button class="btn secondary" id="speak-next">下一句 ›</button>
+        <button class="btn secondary" id="speak-answer" style="display:none;">👀 看参考回答</button>
+        <button class="btn" id="speak-next">下一句 ›</button>
       </div>
     </div>
     <p class="import-hint" id="speak-hint"></p>
@@ -1272,10 +1284,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.27.1"></script>
+<script src="wordlist.js?v=2026.12.27.2"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.27.1';
+  var APP_VERSION = '2026.12.27.2';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -4179,7 +4191,10 @@
     document.getElementById('speak-result').innerHTML = '';
     var pb = document.getElementById('speak-playback');
     pb.style.display = 'none'; pb.removeAttribute('src');
-    document.getElementById('speak-answer').style.display = (speakState.mode === 'qa' || speakState.mode === 'recall') ? '' : 'none';
+    speakState.answerShown = false;
+    var ansBtn = document.getElementById('speak-answer');
+    ansBtn.style.display = (speakState.mode === 'qa' || speakState.mode === 'recall') ? '' : 'none';
+    ansBtn.textContent = '👀 看参考回答';
     document.getElementById('speak-cat-row').style.display = speakState.mode === 'word' ? 'none' : '';
     document.querySelectorAll('#speak-mode-row .mode-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.smode === speakState.mode);
@@ -4253,8 +4268,10 @@
   var speakRec = null, speakRecorder = null, speakChunks = [], speakStream = null;
   function setMicBtn(rec) {
     var b = document.getElementById('speak-mic');
-    b.textContent = rec ? '⏹ 正在听…点我结束' : '🎤 点我开始说';
+    b.textContent = rec ? '⏹' : '🎤';
     b.classList.toggle('rec', !!rec);
+    var label = document.getElementById('speak-mic-label');
+    if (label) label.textContent = rec ? '正在听…读完点我结束' : '点麦克风开始说';
   }
   function startSpeak() {
     if (speakState.busy) { stopSpeak(); return; }
@@ -4263,7 +4280,7 @@
     if (SR) {
       var rec = new SR();
       speakRec = rec;
-      rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+      rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = true;
       var finalText = '';
       rec.onresult = function (e) {
         var interim = '';
@@ -4273,18 +4290,28 @@
         }
         status.textContent = '🎧 ' + (finalText + interim);
       };
+      var recDead = false;
       rec.onerror = function (e) {
+        if (e.error === 'no-speech' || e.error === 'aborted') return;
+        recDead = true;
         speakState.busy = false; setMicBtn(false);
-        if (e.error === 'no-speech') { status.textContent = '没听到声音，靠近一点再试。'; return; }
-        if (e.error === 'aborted') return;
         window.__speakNoSR = true;
-        status.textContent = '浏览器语音识别用不了（' + e.error + '），已自动切换录音对比模式，正在打开麦克风…';
+        window.__speakSRError = e.error;
+        status.className = 'speak-status';
+        status.innerHTML = '⚠️ 这台手机的浏览器语音识别连不上（' + esc(e.error) + '），所以没法自动打分——不是你读错了。已切换录音对比：录完听自己的，再点「听一遍」对比原声。';
         setTimeout(startRecord, 300);
       };
       rec.onend = function () {
+        if (recDead) return;
+        // 还没点结束就自动停了（安卓常见）：有结果就打分，没结果自动续听一次
+        if (speakState.busy && !finalText.trim() && !rec._retried) {
+          rec._retried = true;
+          try { rec.start(); return; } catch (e2) {}
+        }
         speakState.busy = false; setMicBtn(false);
         status.className = 'speak-status';
         if (finalText.trim()) { status.textContent = ''; scoreSpeak(finalText.trim()); }
+        else if (!window.__speakNoSR) status.textContent = '没识别到声音，靠近麦克风、大声一点再试。';
       };
       if (window.__speakNoSR) { startRecord(); return; }
       var launch = function () {
@@ -4295,15 +4322,7 @@
           rec.start();
         } catch (err) { speakState.busy = false; setMicBtn(false); startRecord(); }
       };
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        status.textContent = '正在打开麦克风…';
-        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-          stream.getTracks().forEach(function (t) { t.stop(); });
-          launch();
-        }).catch(function (err) {
-          status.textContent = '麦克风打不开（' + (err && err.name ? err.name : '未知错误') + '）。请确认：1）用 Chrome 等浏览器打开本页，不要在微信/App 内置浏览器里打开；2）地址栏左侧图标 → 权限 → 麦克风选允许；3）手机系统设置里给浏览器开了麦克风权限。';
-        });
-      } else launch();
+      launch();
     } else {
       startRecord();
     }
@@ -4324,7 +4343,8 @@
         var pb = document.getElementById('speak-playback');
         pb.src = URL.createObjectURL(blob); pb.style.display = 'block';
         status.className = 'speak-status';
-        status.textContent = '录好了，点播放听听自己的发音，再和原声对比。';
+        status.innerHTML = '录好了：点播放听自己的发音，再点「听一遍」对比原声。' +
+          (window.__speakNoSR ? '<br>（浏览器识别服务连不上' + (window.__speakSRError ? '：' + esc(window.__speakSRError) : '') + '，当前是录音对比、没有自动打分。换 Chrome 浏览器或换个网络后，刷新页面可再试打分。）' : '');
         var st = speakStats(), today = dateStr(new Date());
         if (st.date !== today) { st.date = today; st.today = 0; }
         st.today++; st.total++;
@@ -4415,6 +4435,16 @@
     if (speakState.current) speakTTS(speakState.current.en, 0.6);
   });
   document.getElementById('speak-answer').addEventListener('click', function () {
+    var btn = this;
+    if (speakState.answerShown) {
+      // 再点一次隐藏答案，回到脱稿状态继续练
+      speakState.answerShown = false;
+      document.getElementById('speak-result').innerHTML = '';
+      btn.textContent = '👀 看参考回答';
+      return;
+    }
+    speakState.answerShown = true;
+    btn.textContent = '🙈 隐藏答案';
     if (speakState.mode === 'recall' && speakState.current) {
       document.getElementById('speak-result').innerHTML = '原句：' + esc(speakState.current.en);
       speakTTS(speakState.current.en, 0.92);
