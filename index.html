@@ -985,6 +985,7 @@
 
   <!-- 今日页 -->
   <main id="view-today" class="view active">
+    <button id="cloud-alert" data-goto="import" style="display:none;width:100%;text-align:left;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;margin-bottom:12px;cursor:pointer;"></button>
     <div class="page-title" id="today-title">今天学什么</div>
     <div class="page-sub" id="today-sub">—</div>
     <div class="task-card primary">
@@ -1318,10 +1319,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.27.5"></script>
+<script src="wordlist.js?v=2026.12.28.1"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.27.5';
+  var APP_VERSION = '2026.12.28.1';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2428,6 +2429,23 @@
     el.classList.add('on');
     var last = cfg.lastSyncAt ? new Date(cfg.lastSyncAt).toLocaleString('zh-CN') : '尚未同步';
     el.textContent = '已开启 · 上次同步 ' + last + (cfg.lastLearned != null ? ' · 云端已学 ' + cfg.lastLearned + ' 词' : '');
+    renderCloudAlert();
+  }
+  function renderCloudAlert() {
+    var el = document.getElementById('cloud-alert');
+    if (!el) return;
+    var cfg = cloudConfig();
+    if (!cfg || !cfg.token) { el.style.display = 'none'; return; }
+    var stale = !cfg.lastSyncAt || (Date.now() - cfg.lastSyncAt > 24 * 3600 * 1000);
+    if (cfg.lastSyncError) {
+      el.textContent = '⚠️ 云端备份同步失败：' + cfg.lastSyncError + '。点这里去处理，进度先保存在手机上。';
+      el.style.display = 'block';
+    } else if (stale) {
+      el.textContent = '⚠️ 云端备份已超过 24 小时没同步成功，点这里检查一下。';
+      el.style.display = 'block';
+    } else {
+      el.style.display = 'none';
+    }
   }
   function scheduleCloudSync(compact) {
     var cfg = cloudConfig();
@@ -2464,12 +2482,14 @@
         cfg.lastSyncAt = Date.now();
         cfg.lastSyncedSavedAt = compact._savedAt || Date.now();
         cfg.lastLearned = learnedOf(compact);
+        cfg.lastSyncError = '';
         saveCloudConfig(cfg);
         renderCloudStatus();
         if (manual) setCloudResult('✅ 已同步到云端（已学 ' + cfg.lastLearned + ' 词）', true);
         return true;
       });
     }).catch(function (e) {
+      cfg.lastSyncError = e.message; cfg.lastSyncErrorAt = Date.now(); saveCloudConfig(cfg); renderCloudAlert();
       setCloudResult('云端同步失败：' + e.message + '。进度仍保存在手机上，联网后会自动重试。', false);
       return false;
     }).then(function (r) { cloudSyncing = false; return r; });
