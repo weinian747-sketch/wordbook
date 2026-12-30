@@ -954,6 +954,8 @@
   body.focus .act { padding: 14px; font-size: 17px; }
   body.focus .word-progress { margin-top: 6px; }
   body.focus .review-feedback { margin: 4px 0; padding: 6px 10px; font-size: 13px; }
+  .review-overdue-tag { display:none; margin:6px 0 0; padding:5px 10px; border-radius:999px; background:#fef3c7; color:#92400e; font-size:13px; font-weight:600; text-align:center; }
+  .review-overdue-tag.show { display:block; }
   body.focus .speak-card { flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; padding: 16px 16px 14px; display: flex; flex-direction: column; justify-content: flex-start; }
   body.focus .speak-prompt { font-size: 23px; min-height: 0; flex: none; padding: 6px 0 2px; }
   body.focus .speak-cn { margin-top: 4px; min-height: 0; }
@@ -1104,6 +1106,7 @@
       </div>
       <div class="study-progress-bar"><div class="study-progress-fill" id="review-progress-fill"></div></div>
       <div class="review-feedback" id="review-feedback"></div>
+      <div class="review-overdue-tag" id="review-overdue-tag"></div>
       <div class="card" id="review-card">
         <div class="card-inner" id="review-card-inner">
           <div class="card-face card-front">
@@ -1319,10 +1322,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.28.1"></script>
+<script src="wordlist.js?v=2026.12.30.1"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.28.1';
+  var APP_VERSION = '2026.12.30.1';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2999,6 +3002,21 @@
   function saveFailedToday() {
     appData.reviewFailed = { date: todayStr(), ids: Object.keys(reviewFailedToday) };
   }
+  function overdueDays(w) {
+    if (!w || !w.nextReview) return 0;
+    var d = Math.floor((startOfToday() - w.nextReview) / 86400000);
+    return d > 0 ? d : 0;
+  }
+  function reviewDueSplit() {
+    var now = Date.now(); var todayStart = startOfToday();
+    var overdue = 0, todayDue = 0;
+    appData.words.forEach(function (w) {
+      if (w.stage > 0 && w.nextReview <= now && wordInFilter(w)) {
+        if (w.nextReview < todayStart) overdue++; else todayDue++;
+      }
+    });
+    return { overdue: overdue, todayDue: todayDue, total: overdue + todayDue };
+  }
   function buildReviewQueue() {
     var now = Date.now();
     var failed = {};
@@ -3006,6 +3024,7 @@
     var due = appData.words.filter(function (w) {
       return w.stage > 0 && (w.nextReview <= now || failed[w.id]) && wordInFilter(w);
     });
+    // 逾期最久的排最前：nextReview 越早越优先，今天到期的自然排在逾期之后
     due.sort(function (a, b) { return a.nextReview - b.nextReview; });
     reviewQueue = due.map(function (w) { return w.id; });
     reviewIndex = 0;
@@ -3051,10 +3070,18 @@
       main.style.display = 'none';
       empty.style.display = 'block';
       empty.innerHTML = '今天的复习完成了 🎉<br><span class="sub">回今日页看看新词任务</span>';
+      var odTag0 = document.getElementById('review-overdue-tag');
+      if (odTag0) { odTag0.textContent = ''; odTag0.className = 'review-overdue-tag'; }
       return;
     }
     var w = findWord(reviewQueue[reviewIndex]);
     if (!w) { reviewIndex++; renderReview(); return; }
+    var odTag = document.getElementById('review-overdue-tag');
+    if (odTag) {
+      var od = overdueDays(w);
+      if (od > 0) { odTag.textContent = '⏰ 已逾期 ' + od + ' 天，先清这批最容易忘的'; odTag.className = 'review-overdue-tag show'; }
+      else { odTag.textContent = ''; odTag.className = 'review-overdue-tag'; }
+    }
     main.style.display = 'flex';
     empty.style.display = 'none';
     renderReviewStar();
@@ -3260,8 +3287,11 @@
     document.getElementById('today-start-learn').textContent =
       p.goal > 0 && p.done >= p.goal ? '今日新词已完成，再学一点' : '开始学新词';
     document.getElementById('today-review-num').textContent = due;
+    var split = reviewDueSplit();
     document.getElementById('today-review-sub').textContent =
-      due > 0 ? ('明天还有 ' + tomorrow + ' 个到期') : ('今天没有待复习，明天有 ' + tomorrow + ' 个到期');
+      split.overdue > 0 ? ('已逾期 ' + split.overdue + ' 个 · 今天到期 ' + split.todayDue + ' 个，明天还有 ' + tomorrow + ' 个到期')
+      : due > 0 ? ('今天到期 ' + split.todayDue + ' 个，明天还有 ' + tomorrow + ' 个到期')
+      : ('今天没有待复习，明天有 ' + tomorrow + ' 个到期');
     document.getElementById('today-start-review').textContent = due > 0 ? '开始复习' : '暂无待复习';
     var spk = appData.settings.speakStats || {};
     var spkEl = document.getElementById('today-speak-num');
