@@ -1006,6 +1006,7 @@
       <div class="task-sub">跟读句子和汽车商务问答，开口说才记得住</div>
       <div style="height:12px"></div>
       <button class="task-btn secondary" id="today-start-speak">开始练口语</button>
+      <button class="task-btn" id="today-speak-today5" style="display:none;margin-top:10px;">🗣 用今天5个词开口说</button>
     </div>
     <div class="today-chart-card">
       <div class="today-chart-title">未来 7 天复习预报</div>
@@ -1322,10 +1323,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.30.1"></script>
+<script src="wordlist.js?v=2026.12.31.1"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.30.1';
+  var APP_VERSION = '2026.12.31.1';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -3296,6 +3297,13 @@
     var spk = appData.settings.speakStats || {};
     var spkEl = document.getElementById('today-speak-num');
     if (spkEl) spkEl.textContent = (spk.date === dateStr(new Date()) ? (spk.today || 0) : 0) + ' 句';
+    var t5Btn = document.getElementById('today-speak-today5');
+    if (t5Btn) {
+      var todayStr0 = dateStr(new Date());
+      var learnedTodayN = appData.words.filter(function (w) { return w.learnedDate === todayStr0; }).length;
+      var goalN = appData.settings.dailyGoal || p.goal || 20;
+      t5Btn.style.display = learnedTodayN >= goalN ? '' : 'none';
+    }
     renderForecast();
     var hint = document.getElementById('today-backup-hint');
     var cloudCfg = cloudConfig();
@@ -4222,14 +4230,43 @@
       ['The battery health is ___ percent.', '电池健康度……%', 'above ninety / ninety five / eighty eight', ['battery', 'health', 'percent']]
     ]
   };
-  var speakState = { mode: 'sentence', cat: 'daily', idx: -1, current: null, busy: false };
+  var SPEAK_TODAY5_FRAMES = [
+    ['I learned the word ___ today.', '我今天学了“___”这个词'],
+    ['___ is a new word for me.', '“___”对我来说是个新词'],
+    ['I will remember the word ___.', '我会记住“___”这个词'],
+    ['Can you use ___ in a sentence?', '你能用“___”造个句吗？'],
+    ['The word ___ is important.', '“___”这个词很重要']
+  ];
+  var speakState = { mode: 'sentence', cat: 'daily', idx: -1, current: null, busy: false, today5Queue: [], today5Done: 0, today5Total: 0 };
   function speakStats() {
     if (!appData.settings.speakStats) appData.settings.speakStats = { date: '', today: 0, total: 0, best: 0 };
     return appData.settings.speakStats;
   }
   function speakPick() {
     var pool;
-    if (speakState.mode === 'word') {
+    if (speakState.mode === 'today5') {
+      if (!speakState.today5Queue.length) {
+        var todayStr1 = dateStr(new Date());
+        var todays = appData.words.filter(function (w) { return w.learnedDate === todayStr1; });
+        // 洗牌后挑 5 个（不足 5 个就全用）
+        for (var si = todays.length - 1; si > 0; si--) { var sj = Math.floor(Math.random() * (si + 1)); var stmp = todays[si]; todays[si] = todays[sj]; todays[sj] = stmp; }
+        speakState.today5Queue = todays.slice(0, 5);
+        speakState.today5Total = speakState.today5Queue.length;
+        speakState.today5Done = 0;
+      }
+      if (!speakState.today5Queue.length) {
+        speakState.current = { en: 'Learn some new words first, then come back.', cn: '先学完今天的新词，再回来用它们开口说。', sample: '', keys: [] };
+        return;
+      }
+      var tw = speakState.today5Queue.shift();
+      speakState.today5Done++;
+      var frame = SPEAK_TODAY5_FRAMES[(speakState.today5Done - 1) % SPEAK_TODAY5_FRAMES.length];
+      speakState.current = {
+        en: frame[0].replace('___', tw.word),
+        cn: frame[1].replace('___', tw.word) + '（' + tw.word + '：' + (tw.meaning || '') + '）第 ' + speakState.today5Done + '/' + speakState.today5Total + ' 个',
+        sample: '', keys: [tw.word.toLowerCase()]
+      };
+    } else if (speakState.mode === 'word') {
       var learned = appData.words.filter(function (w) { return w.stage > 0; });
       var hard = appData.words.filter(function (w) { return appData.hardWords.indexOf(w.id) >= 0; });
       pool = hard.concat(learned);
@@ -4272,7 +4309,7 @@
     var ansBtn = document.getElementById('speak-answer');
     ansBtn.style.display = (speakState.mode === 'qa' || speakState.mode === 'recall') ? '' : 'none';
     ansBtn.textContent = '👀 看参考回答';
-    document.getElementById('speak-cat-row').style.display = speakState.mode === 'word' ? 'none' : '';
+    document.getElementById('speak-cat-row').style.display = (speakState.mode === 'word' || speakState.mode === 'today5') ? 'none' : '';
     document.querySelectorAll('#speak-mode-row .mode-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.smode === speakState.mode);
     });
@@ -4289,7 +4326,8 @@
       word: '把这个词大声读出来，练发音。',
       qa: '听问题后用英语回答，不要求一字不差，说到关键词就算对。',
       pattern: '选一个词填进框架，把整句大声说出来。换着填，练熟框架。',
-      recall: '先点「听一遍」，然后不看文字凭记忆说出来。说出大意就算过。'
+      recall: '先点「听一遍」，然后不看文字凭记忆说出来。说出大意就算过。',
+      today5: '用今天刚学的新词整句说出来，先听一遍再开口，5 个说完算一轮。'
     }[speakState.mode] || '';
     document.getElementById('speak-hint').textContent = modeHint + (SR ? '' : '（当前浏览器不支持识别打分，将用录音回放对比。）');
   }
@@ -4491,6 +4529,11 @@
   document.getElementById('today-start-learn').addEventListener('click', function () { switchView('study'); });
   document.getElementById('today-start-review').addEventListener('click', function () { switchView('review'); });
   document.getElementById('today-start-speak').addEventListener('click', function () { switchView('speak'); });
+  document.getElementById('today-speak-today5').addEventListener('click', function () {
+    stopSpeak(); speakState.mode = 'today5'; speakState.idx = -1; speakState.current = null;
+    speakState.today5Queue = []; speakState.today5Done = 0; speakState.today5Total = 0;
+    switchView('speak'); renderSpeak();
+  });
   document.querySelectorAll('#speak-mode-row .mode-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       stopSpeak(); speakState.mode = btn.dataset.smode; speakState.idx = -1; speakState.current = null; renderSpeak();
