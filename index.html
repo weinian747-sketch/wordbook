@@ -1323,10 +1323,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.31.1"></script>
+<script src="wordlist.js?v=2026.12.31.2"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.31.1';
+  var APP_VERSION = '2026.12.31.2';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -4242,30 +4242,40 @@
     if (!appData.settings.speakStats) appData.settings.speakStats = { date: '', today: 0, total: 0, best: 0 };
     return appData.settings.speakStats;
   }
+  function buildToday5Queue() {
+    speakState.today5Done = 0;
+    var todayStr1 = dateStr(new Date());
+    var todays = appData.words.filter(function (w) { return w.learnedDate === todayStr1; });
+    for (var si = todays.length - 1; si > 0; si--) { var sj = Math.floor(Math.random() * (si + 1)); var stmp = todays[si]; todays[si] = todays[sj]; todays[sj] = stmp; }
+    var bank = window.SENTENCES || {};
+    var withSent = todays.filter(function (w) { return bank[w.word]; });
+    var picked = (withSent.length >= 5 ? withSent : todays).slice(0, 5);
+    speakState.today5Total = picked.length;
+    speakState.today5Queue = picked.map(function (tw, i) {
+      var sent = bank[tw.word];
+      if (sent) return { en: sent[0], cn: sent[1] + '（' + tw.word + '）第 ' + (i + 1) + '/' + picked.length + ' 句', sample: '', keys: [tw.word.toLowerCase()] };
+      var frame = SPEAK_TODAY5_FRAMES[i % SPEAK_TODAY5_FRAMES.length];
+      return { en: frame[0].replace('___', tw.word), cn: frame[1].replace('___', tw.word) + '（' + tw.word + '：' + (tw.meaning || '') + '）第 ' + (i + 1) + '/' + picked.length + ' 个', sample: '', keys: [tw.word.toLowerCase()] };
+    });
+  }
+  function loadToday5Sentences(done) {
+    if (window.SENTENCES) { done(); return; }
+    var sc = document.createElement('script');
+    sc.src = 'sentences.js?v=' + APP_VERSION;
+    sc.onload = function () { done(); };
+    sc.onerror = function () { done(); };
+    document.head.appendChild(sc);
+  }
   function speakPick() {
     var pool;
     if (speakState.mode === 'today5') {
+      if (!speakState.today5Queue.length) buildToday5Queue();
       if (!speakState.today5Queue.length) {
-        var todayStr1 = dateStr(new Date());
-        var todays = appData.words.filter(function (w) { return w.learnedDate === todayStr1; });
-        // 洗牌后挑 5 个（不足 5 个就全用）
-        for (var si = todays.length - 1; si > 0; si--) { var sj = Math.floor(Math.random() * (si + 1)); var stmp = todays[si]; todays[si] = todays[sj]; todays[sj] = stmp; }
-        speakState.today5Queue = todays.slice(0, 5);
-        speakState.today5Total = speakState.today5Queue.length;
-        speakState.today5Done = 0;
-      }
-      if (!speakState.today5Queue.length) {
-        speakState.current = { en: 'Learn some new words first, then come back.', cn: '先学完今天的新词，再回来用它们开口说。', sample: '', keys: [] };
+        speakState.current = { en: 'Learn some new words first, then come back.', cn: '先学完今天的新词，再回来跟读。', sample: '', keys: [] };
         return;
       }
-      var tw = speakState.today5Queue.shift();
+      speakState.current = speakState.today5Queue.shift();
       speakState.today5Done++;
-      var frame = SPEAK_TODAY5_FRAMES[(speakState.today5Done - 1) % SPEAK_TODAY5_FRAMES.length];
-      speakState.current = {
-        en: frame[0].replace('___', tw.word),
-        cn: frame[1].replace('___', tw.word) + '（' + tw.word + '：' + (tw.meaning || '') + '）第 ' + speakState.today5Done + '/' + speakState.today5Total + ' 个',
-        sample: '', keys: [tw.word.toLowerCase()]
-      };
     } else if (speakState.mode === 'word') {
       var learned = appData.words.filter(function (w) { return w.stage > 0; });
       var hard = appData.words.filter(function (w) { return appData.hardWords.indexOf(w.id) >= 0; });
@@ -4327,7 +4337,7 @@
       qa: '听问题后用英语回答，不要求一字不差，说到关键词就算对。',
       pattern: '选一个词填进框架，把整句大声说出来。换着填，练熟框架。',
       recall: '先点「听一遍」，然后不看文字凭记忆说出来。说出大意就算过。',
-      today5: '用今天刚学的新词整句说出来，先听一遍再开口，5 个说完算一轮。'
+      today5: '用今天新词的例句跟读，先听一遍再开口，5 句说完算一轮。'
     }[speakState.mode] || '';
     document.getElementById('speak-hint').textContent = modeHint + (SR ? '' : '（当前浏览器不支持识别打分，将用录音回放对比。）');
   }
@@ -4532,7 +4542,12 @@
   document.getElementById('today-speak-today5').addEventListener('click', function () {
     stopSpeak(); speakState.mode = 'today5'; speakState.idx = -1; speakState.current = null;
     speakState.today5Queue = []; speakState.today5Done = 0; speakState.today5Total = 0;
-    switchView('speak'); renderSpeak();
+    switchView('speak');
+    document.getElementById('speak-prompt').textContent = '正在加载例句…';
+    loadToday5Sentences(function () {
+      speakState.current = null; speakState.today5Queue = [];
+      renderSpeak();
+    });
   });
   document.querySelectorAll('#speak-mode-row .mode-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
