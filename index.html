@@ -909,6 +909,8 @@
   .speak-steps span { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 999px; padding: 4px 10px; }
   .speak-prompt { font-size: 27px; font-weight: 700; line-height: 1.5; min-height: 82px; display: flex; align-items: center; justify-content: center; }
   .speak-cn.cn-hidden { cursor: pointer; color: var(--primary); font-weight: 600; }
+  .tap-word { cursor: pointer; border-bottom: 2px dotted var(--primary); padding-bottom: 1px; }
+  .tap-word:active { color: var(--primary); }
   .speak-cn { color: var(--muted); margin-top: 8px; font-size: 15px; line-height: 1.6; min-height: 24px; }
   .speak-listen-row { display: flex; gap: 10px; margin-top: 18px; }
   .speak-listen-row .btn { flex: 1; padding: 13px 8px; font-size: 16px; border-radius: 14px; }
@@ -1323,10 +1325,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2026.12.31.2"></script>
+<script src="wordlist.js?v=2027.01.01.1"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2026.12.31.2';
+  var APP_VERSION = '2027.01.01.1';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -3561,11 +3563,35 @@
 
   // 词库点单词：弹出单独卡片
   var popupWord = null;
+  function wordVariants(t) {
+    var out = [t];
+    function add(v) { if (v && out.indexOf(v) < 0) out.push(v); }
+    if (/ies$/.test(t)) add(t.slice(0, -3) + 'y');
+    if (/es$/.test(t)) add(t.slice(0, -2));
+    if (/s$/.test(t)) add(t.slice(0, -1));
+    if (/ing$/.test(t)) { add(t.slice(0, -3)); add(t.slice(0, -3) + 'e'); if (/(.)\1ing$/.test(t)) add(t.slice(0, -4)); }
+    if (/ed$/.test(t)) { add(t.slice(0, -2)); add(t.slice(0, -1)); if (/(.)\1ed$/.test(t)) add(t.slice(0, -3)); }
+    if (/ly$/.test(t)) add(t.slice(0, -2));
+    if (/er$/.test(t)) { add(t.slice(0, -2)); add(t.slice(0, -1)); }
+    if (/est$/.test(t)) { add(t.slice(0, -3)); add(t.slice(0, -2)); }
+    return out;
+  }
   function openWordPopup(wordText) {
-    var w = appData.words.filter(function (x) {
-      return x.word.toLowerCase() === String(wordText).toLowerCase();
-    })[0];
-    if (!w) return;
+    var t = String(wordText).toLowerCase().replace(/[^a-z'-]/g, '');
+    var variants = wordVariants(t);
+    var w = null;
+    for (var vi = 0; vi < variants.length && !w; vi++) {
+      w = appData.words.filter(function (x) { return x.word.toLowerCase() === variants[vi]; })[0] || null;
+    }
+    if (!w && typeof window.WORDLIST !== 'undefined') {
+      for (var wi = 0; wi < variants.length && !w; wi++) {
+        var e = window.WORDLIST.filter(function (x) { return (x.w || '').toLowerCase() === variants[wi]; })[0];
+        if (e) w = { word: e.w, meaning: e.m, phonetic: e.p, book: ['cet4'], stage: 0 };
+      }
+    }
+    if (!w) {
+      w = { word: t, meaning: '词库里没有这个词，点朗读听发音，结合整句中文理解。', phonetic: '', book: [], stage: 0 };
+    }
     popupWord = w;
     document.getElementById('word-popup-word').textContent = w.word;
     document.getElementById('word-popup-phonetic').textContent = w.phonetic || '';
@@ -4304,8 +4330,14 @@
     if (!speakState.current) speakPick();
     var c = speakState.current;
     var cnEl = document.getElementById('speak-cn');
-    document.getElementById('speak-prompt').textContent =
-      speakState.mode === 'recall' ? '🎧 先听原声，再凭记忆说出来' : c.en;
+    var promptEl = document.getElementById('speak-prompt');
+    if (speakState.mode === 'recall') {
+      promptEl.textContent = '🎧 先听原声，再凭记忆说出来';
+    } else {
+      promptEl.innerHTML = '<span>' + esc(c.en).replace(/[A-Za-z][A-Za-z'-]*/g, function (m) {
+        return '<span class="tap-word" data-word="' + m + '">' + m + '</span>';
+      }) + '</span>';
+    }
     // 所有模式：中文先隐藏，点击显示，再点隐藏
     speakState.cnShown = false;
     cnEl.textContent = '👆 先自己想，点击查看中文';
@@ -4337,7 +4369,7 @@
       qa: '听问题后用英语回答，不要求一字不差，说到关键词就算对。',
       pattern: '选一个词填进框架，把整句大声说出来。换着填，练熟框架。',
       recall: '先点「听一遍」，然后不看文字凭记忆说出来。说出大意就算过。',
-      today5: '用今天新词的例句跟读，先听一遍再开口，5 句说完算一轮。'
+      today5: '用今天新词的例句跟读，先听一遍再开口，5 句说完算一轮。不认识的词点它看翻译。'
     }[speakState.mode] || '';
     document.getElementById('speak-hint').textContent = modeHint + (SR ? '' : '（当前浏览器不支持识别打分，将用录音回放对比。）');
   }
@@ -4600,6 +4632,10 @@
       this.textContent = '👆 先自己想，点击查看中文';
       this.className = 'speak-cn cn-hidden';
     }
+  });
+  document.getElementById('speak-prompt').addEventListener('click', function (e) {
+    var sp = e.target.closest ? e.target.closest('.tap-word') : null;
+    if (sp && sp.dataset.word) openWordPopup(sp.dataset.word);
   });
   document.getElementById('speak-mic').addEventListener('click', startSpeak);
   document.getElementById('learn-settings-btn').addEventListener('click', function () {
