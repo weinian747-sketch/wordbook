@@ -1326,10 +1326,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2027.01.02.1"></script>
+<script src="wordlist.js?v=2027.01.02.2"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2027.01.02.1';
+  var APP_VERSION = '2027.01.02.2';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2374,6 +2374,8 @@
   var CLOUD_PATH = 'backup.json';
   var cloudTimer = null;
   var cloudSyncing = false;
+  var cloudRetryCount = 0;
+  var cloudRetryTimer = null;
   var pendingCloudCompact = null;
   function cloudConfig() {
     try { return JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null'); } catch (e) { return null; }
@@ -2447,7 +2449,10 @@
     if (!cfg || !cfg.token) { el.style.display = 'none'; return; }
     var stale = !cfg.lastSyncAt || (Date.now() - cfg.lastSyncAt > 24 * 3600 * 1000);
     if (cfg.lastSyncError) {
-      el.textContent = '⚠️ 云端备份同步失败：' + cfg.lastSyncError + '。点这里去处理，进度先保存在手机上。';
+      var netErr = /failed to fetch|networkerror|load failed/i.test(cfg.lastSyncError);
+      el.textContent = netErr
+        ? '⚠️ 云端备份连不上，多半是 VPN/代理挡住了。关掉 VPN 后点这里，再点「立即同步」。进度先保存在手机上，不会丢，网页也会自动重试。'
+        : '⚠️ 云端备份同步失败：' + cfg.lastSyncError + '。点这里去处理，进度先保存在手机上。';
       el.style.display = 'block';
     } else if (stale) {
       el.textContent = '⚠️ 云端备份已超过 24 小时没同步成功，点这里检查一下。';
@@ -2463,6 +2468,10 @@
     if (cloudTimer) clearTimeout(cloudTimer);
     cloudTimer = setTimeout(function () { cloudPush(false); }, 4000);
   }
+  window.addEventListener('online', function () {
+    var cfg = cloudConfig();
+    if (cfg && cfg.token && cfg.lastSyncError) { cloudRetryCount = 0; cloudPush(false); }
+  });
   function cloudPush(manual) {
     var cfg = cloudConfig();
     if (!cfg || !cfg.token || cloudSyncing) return Promise.resolve(false);
@@ -2470,7 +2479,7 @@
     var hash = cloudHash(compact);
     if (!manual && cfg.lastHash === hash) return Promise.resolve(false);
     cloudSyncing = true;
-    return cloudFetchRemote(cfg).then(function (remote) {
+    return Promise.resolve().then(function () { return cloudFetchRemote(cfg); }).then(function (remote) {
       if (remote && remote.data) {
         var remoteSaved = remote.data._savedAt || 0;
         var remoteLearned = learnedOf(remote.data);
@@ -2492,14 +2501,27 @@
         cfg.lastSyncedSavedAt = compact._savedAt || Date.now();
         cfg.lastLearned = learnedOf(compact);
         cfg.lastSyncError = '';
+        cloudRetryCount = 0;
+        if (cloudRetryTimer) { clearTimeout(cloudRetryTimer); cloudRetryTimer = null; }
         saveCloudConfig(cfg);
         renderCloudStatus();
+        if (typeof renderToday === 'function') renderToday();
         if (manual) setCloudResult('✅ 已同步到云端（已学 ' + cfg.lastLearned + ' 词）', true);
         return true;
       });
     }).catch(function (e) {
       cfg.lastSyncError = e.message; cfg.lastSyncErrorAt = Date.now(); saveCloudConfig(cfg); renderCloudAlert();
-      setCloudResult('云端同步失败：' + e.message + '。进度仍保存在手机上，联网后会自动重试。', false);
+      if (typeof renderToday === 'function') renderToday();
+      var netErr = /failed to fetch|networkerror|load failed/i.test(e.message || '');
+      setCloudResult(netErr
+        ? '云端同步连不上，多半是 VPN/代理挡住了：关掉 VPN 再点「立即同步」。进度仍保存在手机上，网页也会自动重试。'
+        : '云端同步失败：' + e.message + '。进度仍保存在手机上，联网后会自动重试。', false);
+      var delays = [30000, 120000, 300000];
+      if (cloudRetryCount < delays.length) {
+        var wait = delays[cloudRetryCount++];
+        if (cloudRetryTimer) clearTimeout(cloudRetryTimer);
+        cloudRetryTimer = setTimeout(function () { cloudPush(false); }, wait);
+      }
       return false;
     }).then(function (r) { cloudSyncing = false; return r; });
   }
@@ -3300,7 +3322,7 @@
     var cloudCfg0 = cloudConfig();
     document.getElementById('today-sub').textContent =
       '连续学习 ' + overall.streak + ' 天 · 已学 ' + overall.totalLearned + ' 词' +
-      (cloudCfg0 && cloudCfg0.token ? ' · 云端已同步' : '');
+      (cloudCfg0 && cloudCfg0.token ? (cloudCfg0.lastSyncError ? ' · 云端待同步' : ' · 云端已同步') : '');
     document.getElementById('today-learn-num').textContent = p.done + ' / ' + p.goal;
     document.getElementById('today-learn-bar').style.width =
       (p.goal > 0 ? Math.min(100, Math.round(p.done / p.goal * 100)) : 0) + '%';
