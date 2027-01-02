@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>背单词</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="apple-touch-icon" href="icon.svg">
 <style>
   :root {
     --primary: #2563eb;
@@ -1326,10 +1329,10 @@
     </div>
   </div>
 
-<script src="wordlist.js?v=2027.01.02.2"></script>
+<script src="wordlist.js?v=2027.01.02.3"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2027.01.02.2';
+  var APP_VERSION = '2027.01.02.3';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -4901,6 +4904,11 @@
     navigator.storage.persist().catch(function () {});
   }
   switchView('today');
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
 </script>
 </body>
 </html>
