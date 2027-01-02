@@ -1321,14 +1321,15 @@
       <div class="word-popup-actions">
         <button class="btn" id="word-popup-speak">🔊 朗读</button>
         <button class="btn secondary" id="word-popup-hard">☆ 标易错</button>
+        <button class="btn secondary" id="word-popup-priority">☆ 明天优先学</button>
       </div>
     </div>
   </div>
 
-<script src="wordlist.js?v=2027.01.01.1"></script>
+<script src="wordlist.js?v=2027.01.02.1"></script>
 <script>
   // ============ 数据层 ============
-  var APP_VERSION = '2027.01.01.1';
+  var APP_VERSION = '2027.01.02.1';
   var STORAGE_KEY = 'wordbook_v4';
   var INTERVALS = [0, 1, 2, 4, 7, 15]; // INTERVALS[stage] = 间隔天数
 
@@ -2133,7 +2134,8 @@
       learn: { date: '', goal: 0, queue: [] },
       activity: {},
       deleted: [],
-      hardWords: []
+      hardWords: [],
+      priorityWords: []
     };
   }
 
@@ -2177,6 +2179,7 @@
     }
     if (!Array.isArray(data.deleted)) data.deleted = [];
     if (!Array.isArray(data.hardWords)) data.hardWords = [];
+    if (!Array.isArray(data.priorityWords)) data.priorityWords = [];
     saveData(data); // 写回规范化结果；写入失败会静默
     return data;
   }
@@ -2210,7 +2213,7 @@
       if (w._pract) compactWord._pract = w._pract;
       words.push(compactWord);
     }
-    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted, hardWords: data.hardWords || [], reviewFailed: data.reviewFailed || null, _savedAt: data._savedAt || 0 };
+    return { words: words, settings: data.settings, learn: data.learn, activity: data.activity, deleted: data.deleted, hardWords: data.hardWords || [], priorityWords: data.priorityWords || [], reviewFailed: data.reviewFailed || null, _savedAt: data._savedAt || 0 };
   }
   var saveWarningShown = false;
   function saveData(data) {
@@ -2649,6 +2652,15 @@
         if (tryTake(list[i], strict)) count--;
       }
     }
+    // 用户点选的「明天优先学」排最前（按点选顺序），其余照常混合推荐
+    var prio = appData.priorityWords || [];
+    if (prio.length) {
+      var byWord = {};
+      candidates.forEach(function (w) { byWord[w.word.toLowerCase()] = w; });
+      prio.forEach(function (lw) {
+        if (picked.length < n && byWord[lw]) tryTake(byWord[lw], false);
+      });
+    }
     // 混合难度配比不变：核心60% + 较常用20% + 较难20%，导入词不再整批优先
     take(1, Math.round(n * 0.6), true);
     take(2, Math.round(n * 0.2), true);
@@ -2669,6 +2681,11 @@
     var remaining = Math.max(0, goal - learned);
     // 保留未学完单词的答对进度，改设置/跨天不重来
     var newWords = appData.words.filter(function (w) { return w.stage === 0 && wordInFilter(w); });
+    if (Array.isArray(appData.priorityWords) && appData.priorityWords.length) {
+      var stage0 = {};
+      newWords.forEach(function (w) { stage0[w.word.toLowerCase()] = true; });
+      appData.priorityWords = appData.priorityWords.filter(function (lw) { return stage0[lw]; });
+    }
     var pick = pickRecommendedWords(newWords, remaining).map(function (w) { return w.id; });
     appData.settings.recommendVersion = 3;
     appData.learn.date = today;
@@ -3607,6 +3624,7 @@
     if (isHard(w.word)) meta += ' · 已标易错';
     document.getElementById('word-popup-meta').textContent = meta;
     document.getElementById('word-popup-hard').textContent = isHard(w.word) ? '★ 已标易错' : '☆ 标易错';
+    renderPriorityBtn();
     document.getElementById('word-popup-overlay').classList.add('show');
     speak(w.word);
   }
@@ -3624,6 +3642,26 @@
   });
   document.getElementById('word-popup-speak').addEventListener('click', function () {
     if (popupWord) speak(popupWord.word);
+  });
+  function renderPriorityBtn() {
+    var btn = document.getElementById('word-popup-priority');
+    if (!btn || !popupWord) return;
+    var inData = appData.words.some(function (x) { return x.word.toLowerCase() === popupWord.word.toLowerCase(); });
+    if (!inData) { btn.textContent = '词库外词'; btn.disabled = true; return; }
+    if (popupWord.stage > 0) { btn.textContent = '已学过'; btn.disabled = true; return; }
+    btn.disabled = false;
+    var on = (appData.priorityWords || []).indexOf(popupWord.word.toLowerCase()) >= 0;
+    btn.textContent = on ? '★ 明天优先学（点取消）' : '☆ 明天优先学';
+  }
+  document.getElementById('word-popup-priority').addEventListener('click', function () {
+    if (!popupWord || popupWord.stage > 0) return;
+    if (!Array.isArray(appData.priorityWords)) appData.priorityWords = [];
+    var lw = popupWord.word.toLowerCase();
+    var i = appData.priorityWords.indexOf(lw);
+    if (i >= 0) appData.priorityWords.splice(i, 1);
+    else appData.priorityWords.push(lw);
+    saveData(appData);
+    renderPriorityBtn();
   });
   document.getElementById('word-popup-hard').addEventListener('click', function () {
     if (!popupWord) return;
