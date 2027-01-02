@@ -1,6 +1,6 @@
 // 背单词 PWA 离线缓存。发新版时同步改 CACHE 版本号（与 APP_VERSION 一致）。
 var CACHE = 'wordbook-2027.01.02.3';
-var CORE = ['./', './index.html', './manifest.json', './icon.svg', './icon-512.png',
+var CORE = ['./', './index.html', './manifest.json', './icon.svg',
   './wordlist.js?v=2027.01.02.3', './sentences.js?v=2027.01.02.3'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
